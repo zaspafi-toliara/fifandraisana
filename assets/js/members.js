@@ -282,7 +282,7 @@
     const demo = !(window.SITE_CONFIG || {}).API_URL;
     return `
       <div class="card login-card">
-        <div class="login-card__logo"><img src="assets/img/logo-192.png" alt=""></div>
+        <div class="login-card__logo"><img src="assets/img/logo-sm.jpg" alt="" width="72" height="72"></div>
         <h2>${t("m.login_title")}</h2>
         <p class="muted">${t("m.login_intro")}</p>
         ${message ? `<div class="alert ${message === "m.session_expired" ? "alert--ok" : "alert--err"}">${t(message)}${message === "m.server_error" && serverDetail ? `<br><small>${Z().esc(serverDetail)}</small>` : ""}</div>` : ""}

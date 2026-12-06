@@ -139,6 +139,8 @@
     else box.innerHTML = `<div class="alert alert--ok">${t("cal.ok")}</div>`;
   }
 
+  // called again when fresh data (busy days) arrives after a quick start from the saved copy
+  window.refreshInviteCalendar = function () { if (document.getElementById("cal-app")) renderCalendar(); };
   window.renderInvitePage = function () {
     if (ready) return;
     const form = document.getElementById("f-invite");

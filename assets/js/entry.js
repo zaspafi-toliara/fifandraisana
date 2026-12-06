@@ -164,11 +164,27 @@
   });
 
   /* ---------- QR scanner ---------- */
+  // The scanner library is big (≈370 KB), so it is downloaded only the first
+  // time the camera is opened (and kept by the phone afterwards).
+  let qrLib = null;
+  function loadScannerLib() {
+    if (window.Html5Qrcode) return Promise.resolve(true);
+    if (!qrLib) qrLib = new Promise(resolve => {
+      const s = document.createElement("script");
+      s.src = "assets/vendor/html5-qrcode.min.js";
+      s.onload = () => resolve(!!window.Html5Qrcode);
+      s.onerror = () => { qrLib = null; resolve(false); };
+      document.head.appendChild(s);
+    });
+    return qrLib;
+  }
   async function openScanner(onCode, continuous) {
     const box = document.getElementById("scanner");
     box.hidden = false;
     history.pushState({ za: 1, scan: 1, view }, ""); scanState = true;
     document.getElementById("scan-msg").textContent = Z().t("e.scan_hint");
+    await loadScannerLib();
+    if (box.hidden) return;   // closed while the library was loading
     if (!window.Html5Qrcode) { document.getElementById("scan-msg").textContent = Z().t("e.camera_error"); return; }
     let last = "", lastAt = 0;
     scanner = new Html5Qrcode("reader");
@@ -873,6 +889,8 @@
       window.addEventListener("online", () => { renderStatus(); sync(); refreshLists().then(renderStatus).catch(() => {}); });
       window.addEventListener("offline", renderStatus);
       if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+      // save the scanner library on the phone (without running it) so the camera also works offline later
+      if (navigator.onLine && location.protocol.startsWith("http")) setTimeout(() => { if (!window.Html5Qrcode) fetch("assets/vendor/html5-qrcode.min.js").catch(() => {}); }, 6000);
       if (token && navigator.onLine) { sync(); refreshLists().then(render).catch(() => {}); }
     }
     render();

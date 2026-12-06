@@ -70,35 +70,90 @@
 
   /* ---------- loading ---------- */
   // Files are read with fetch(). When the page is opened directly from the
-  // disk (file://) the browser blocks fetch, so we fall back to the copy in
+  // disk (file://) or the network fails, we fall back to the copy in
   // assets/js/content.js (rebuild it with R/build_content.R after edits).
-  const BUNDLE = window.SITE_CONTENT || {};
+  // content.js is big, so it is only downloaded when it is really needed.
+  let bundlePromise = null;
+  function loadBundle() {
+    if (window.SITE_CONTENT) return Promise.resolve(window.SITE_CONTENT);
+    if (!bundlePromise) bundlePromise = new Promise(resolve => {
+      const s = document.createElement("script");
+      s.src = "assets/js/content.js";
+      s.onload = () => resolve(window.SITE_CONTENT || {});
+      s.onerror = () => resolve({});
+      document.head.appendChild(s);
+    });
+    return bundlePromise;
+  }
   async function fetchText(path, bundleKey) {
     try {
       const res = await fetch(path, { cache: "no-cache" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       return await res.text();
     } catch (e) {
-      if (BUNDLE[bundleKey]) return BUNDLE[bundleKey];
+      const B = await loadBundle();
+      if (B[bundleKey]) return B[bundleKey];
       throw e;
     }
   }
-  async function loadStrings() {
-    const txt = await fetchText("i18n/strings.csv", "strings");
+
+  // Small cache in the phone (localStorage): the page is drawn at once with
+  // the last saved copy, then the fresh copy is downloaded in the background.
+  const store = {
+    get(k) { try { return localStorage.getItem("za_" + k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem("za_" + k, v); } catch (e) { /* full or blocked */ } }
+  };
+  function useStrings(txt) {
     parseCSV(txt).forEach(r => { STRINGS[r.key] = { en: r.en, mg: r.mg || r.en, fr: r.fr || r.en }; });
   }
-  async function loadVerses() {
-    try { VERSES = parseCSV(await fetchText("data/verses.csv", "verses")); }
-    catch (e) { VERSES = []; }
+  async function loadStrings() {
+    const cached = store.get("strings");
+    const fresh = fetchText("i18n/strings.csv", "strings").then(txt => {
+      if (txt && txt !== cached) { store.set("strings", txt); return txt; }
+      return null;
+    });
+    if (cached) {
+      useStrings(cached);
+      fresh.then(txt => { if (txt) { useStrings(txt); applyStrings(); } }).catch(() => {});
+      return;
+    }
+    const txt = await fresh;
+    if (txt) useStrings(txt);
   }
-  async function loadData() {
+  async function loadVerses() {
+    const cached = store.get("verses");
+    const fresh = fetchText("data/verses.csv", "verses").then(txt => { if (txt !== cached) store.set("verses", txt); return txt; });
+    if (cached) { VERSES = parseCSV(cached); fresh.catch(() => {}); return; }
+    try { VERSES = parseCSV(await fresh); } catch (e) { VERSES = []; }
+  }
+  async function fetchData() {
     if (CFG.API_URL) {
       const res = await fetch(CFG.API_URL + "?action=public", { cache: "no-cache" });
       if (!res.ok) throw new Error("HTTP " + res.status);
-      DATA = await res.json();
-    } else {
-      DATA = JSON.parse(await fetchText("data/sample-public.json", "sample"));
+      const txt = await res.text();
+      const d = JSON.parse(txt);
+      store.set("public", txt);
+      return d;
     }
+    return JSON.parse(await fetchText("data/sample-public.json", "sample"));
+  }
+  // Returns true when the page could be drawn from the saved copy; the fresh
+  // data then redraws the parts that show numbers.
+  async function loadData() {
+    const cached = CFG.API_URL && store.get("public");
+    if (cached) {
+      try { DATA = JSON.parse(cached); } catch (e) { DATA = null; }
+      if (DATA) {
+        fetchData().then(d => { DATA = d; refreshData(); }).catch(e => console.warn("data refresh", e));
+        return;
+      }
+    }
+    DATA = await fetchData();
+  }
+  function refreshData() {
+    renderGoals(); renderDonationSummary(); renderDonorList(); renderMobileMoney();
+    renderAbout(); renderPublicWallets();
+    if (window.refreshInviteCalendar) window.refreshInviteCalendar();
   }
 
   /* ---------- translations in the HTML ---------- */
@@ -116,7 +171,7 @@
     header.className = "site-header";
     header.innerHTML = `
       <div class="container site-header__inner">
-        <a class="brand" href="index.html"><img src="assets/img/logo-192.png" alt=""><span data-i18n="site.name"></span></a>
+        <a class="brand" href="index.html"><img src="assets/img/logo-sm.jpg" alt="" width="46" height="46"><span data-i18n="site.name"></span></a>
         <button class="nav-toggle" aria-expanded="false" data-i18n-aria="nav.menu"><span></span><span></span><span></span></button>
         <nav class="nav" id="nav">
           <a href="index.html"${cur("home")} data-i18n="nav.home"></a>
@@ -138,7 +193,7 @@
       <div class="container">
         <div class="footer-grid">
           <div>
-            <div class="footer-brand"><img src="assets/img/logo-192.png" alt=""><strong data-i18n="site.name"></strong></div>
+            <div class="footer-brand"><img src="assets/img/logo-sm.jpg" alt="" width="54" height="54" loading="lazy"><strong data-i18n="site.name"></strong></div>
             <p data-i18n="site.fullname"></p>
             <p><em data-i18n="footer.tagline"></em></p>
           </div>
@@ -404,8 +459,9 @@
     const off = CFG.OFFICIAL || {};
     const facts = $("#facts");
     if (facts) {
-      const rows = [["about.trust_church", off.church], ["about.trust_synod", off.synod], ["about.trust_reg", off.reg],
-        ["about.trust_address", off.address], ["about.trust_contact", off.contact]];
+      const rows = [["about.trust_church", off.church], ["about.trust_synod", off.synod],
+        ["about.trust_founded", t("about.founded_value")], ["about.trust_reg", off.reg],
+        ["about.trust_seat", off.address], ["about.trust_contact", off.contact]];
       let html = rows.filter(r => r[1]).map(r => `<dt>${t(r[0])}</dt><dd>${esc(r[1])}</dd>`).join("");
       if (off.email) html += `<dt>Email</dt><dd><a href="mailto:${esc(off.email)}">${esc(off.email)}</a></dd>`;
       if (off.facebook) html += `<dt>${t("about.trust_facebook")}</dt><dd><a href="${esc(off.facebook)}" target="_blank" rel="noopener">${esc(off.facebook)}</a></dd>`;
@@ -458,6 +514,12 @@
     }
     showDemoBanner();
     renderPage();
+    // keep the site files on the phone so the next visit opens quickly
+    if ("serviceWorker" in navigator && location.protocol === "https:" && !window.__swReg) {
+      window.__swReg = true;
+      window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+      if (document.readyState === "complete") navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
   }
   init();
 })();

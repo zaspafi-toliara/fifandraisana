@@ -7,17 +7,18 @@
 <meta name="description" content="ZA SPaFi Toliara – Zanaka Ampielezana Synodam-Paritany Fisakana eto Toliara.">
 <meta property="og:title" content="Mombamomba anay – ZA SPaFi Toliara">
 <meta property="og:description" content="Zanaka Ampielezana Synodam-Paritany Fisakana eto Toliara">
-<meta property="og:image" content="assets/img/photo02.jpg">
+<meta property="og:image" content="assets/img/photo02-sm.jpg">
 <link rel="icon" href="assets/img/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body data-page="about">
 <main>
   <section class="page-head">
-    <div class="hero__bg" style="background-image:url('assets/img/photo01.jpg'); --focus:12%"></div>
+    <div class="hero__bg" style="--focus:12%"><img src="assets/img/photo01-sm.jpg" srcset="assets/img/photo01-sm.jpg 800w, assets/img/photo01.jpg 1600w" sizes="(min-width: 900px) 100vw, 260px" alt="" decoding="async" fetchpriority="high" loading="lazy"></div>
     <div class="container"><h1 data-i18n="about.title"></h1><p data-i18n="site.fullname"></p></div>
   </section>
 
@@ -29,11 +30,20 @@
         <h3 class="mt" data-i18n="about.motto_title"></h3>
         <div class="verse-card" data-verse="motto"></div>
       </div>
-      <img class="rounded-photo" src="assets/img/photo08.jpg" alt="" loading="lazy">
+      <img class="rounded-photo" src="assets/img/photo08-sm.jpg" srcset="assets/img/photo08-xs.jpg 480w, assets/img/photo08-sm.jpg 800w, assets/img/photo08.jpg 1437w" sizes="(min-width: 900px) 45vw, 300px" alt="" loading="lazy" decoding="async">
     </div>
   </section>
 
   <section class="section section--white">
+    <div class="container">
+      <div class="section__head"><h2 data-i18n="about.goals_title"></h2><span class="ornament"></span><p data-i18n="about.goals_intro"></p></div>
+      <ol class="num-list"><li data-i18n="about.goal1"></li><li data-i18n="about.goal2"></li><li data-i18n="about.goal3"></li><li data-i18n="about.goal4"></li><li data-i18n="about.goal5"></li><li data-i18n="about.goal6"></li><li data-i18n="about.goal7"></li><li data-i18n="about.goal8"></li><li data-i18n="about.goal9"></li></ol>
+      <div class="section__head mt"><h2 data-i18n="about.acts_title"></h2><span class="ornament"></span></div>
+      <ul class="tick-list"><li data-i18n="about.act1"></li><li data-i18n="about.act2"></li><li data-i18n="about.act3"></li><li data-i18n="about.act4"></li><li data-i18n="about.act5"></li><li data-i18n="about.act6"></li><li data-i18n="about.act7"></li></ul>
+    </div>
+  </section>
+
+  <section class="section">
     <div class="container">
       <div class="section__head"><h2 data-i18n="about.identity_title"></h2><span class="ornament"></span><p data-i18n="about.identity_intro"></p></div>
       <div class="pillars">
@@ -46,12 +56,29 @@
     </div>
   </section>
 
-  <section class="section">
+  <section class="section section--white">
     <div class="container">
       <div class="section__head"><h2 data-i18n="about.office_title"></h2><span class="ornament"></span></div>
       <div class="office" id="office" data-needs-data></div>
       <div class="section__head mt"><h2 data-i18n="about.commissions_title"></h2><span class="ornament"></span><p data-i18n="about.commissions_intro"></p></div>
       <div class="commissions" id="commissions"></div>
+      <div class="section__head mt"><h2 data-i18n="about.structure_title"></h2><span class="ornament"></span></div>
+      <div class="pillars"><div class="pillar"><h3 data-i18n="about.st_assembly_t"></h3><p data-i18n="about.st_assembly_d"></p></div><div class="pillar"><h3 data-i18n="about.st_board_t"></h3><p data-i18n="about.st_board_d"></p></div><div class="pillar"><h3 data-i18n="about.st_committee_t"></h3><p data-i18n="about.st_committee_d"></p></div><div class="pillar"><h3 data-i18n="about.st_commissions_t"></h3><p data-i18n="about.st_commissions_d"></p></div><div class="pillar"><h3 data-i18n="about.st_term_t"></h3><p data-i18n="about.st_term_d"></p></div><div class="pillar"><h3 data-i18n="about.st_money_t"></h3><p data-i18n="about.st_money_d"></p></div></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="card join-card">
+        <h2 data-i18n="about.join_title"></h2>
+        <p data-i18n="about.join_text"></p>
+        <dl class="facts">
+          <dt data-i18n="about.join_meet_t"></dt><dd data-i18n="about.join_meet"></dd>
+          <dt data-i18n="about.join_cats_t"></dt><dd data-i18n="about.join_cats"></dd>
+          <dt data-i18n="about.join_fee_t"></dt><dd data-i18n="about.join_fee"></dd>
+        </dl>
+        <p class="muted" data-i18n="about.join_contact"></p>
+      </div>
     </div>
   </section>
 
@@ -73,7 +100,6 @@
   </section>
 </main>
 <script src="assets/js/config.js"></script>
-<script src="assets/js/content.js"></script>
 <script src="assets/js/app.js"></script>
 </body>
 </html>

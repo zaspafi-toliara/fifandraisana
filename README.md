@@ -24,7 +24,14 @@ Static site hosted on GitHub Pages; data will come from a Google Sheet through G
 | `docs/` | Put `sata.pdf` and `fitsipika-anatiny.pdf` here |
 | `R/serve_local.R` | Preview the site locally |
 | `R/build_content.R` | Rebuild `assets/js/content.js` after editing the CSV/JSON files (needed only to open pages by double-click) |
-| `R/optimise_images.R` | Compress new photos before adding them |
+| `R/optimise_images.R` | Compress new photos before adding them (makes `.jpg`, `-sm.jpg`, `-xs.jpg`) |
+
+## Speed on slow connections
+
+- Phones get small photos (`-sm` 800 px, `-xs` 480 px); computers get the 1600 px ones.
+- `content.js` and the QR scanner library are downloaded only when needed.
+- Texts and the Sheet data are kept on the phone: the page shows the saved copy at once, then updates.
+- `sw.js` keeps the site files on the phone. **After replacing a photo/logo with the same name, change `CACHE` in `sw.js`** (e.g. `zaspafi-v18` → `zaspafi-v19`).
 
 ## Editing the translations
 
