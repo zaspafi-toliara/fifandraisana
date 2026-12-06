@@ -24,7 +24,7 @@ window.SITE_CONFIG = {
     address:  "Toliara",
     contact:  "",
     email:    "zaspafi.toliara601@gmail.com",
-    facebook: ""   // e.g. "https://www.facebook.com/..."
+    facebook: "https://www.facebook.com/profile.php?id=61597202752819"   // also shown as a feed on the home page
   },
 
   // Commissions (Vaomiera) shown on the "About us" page

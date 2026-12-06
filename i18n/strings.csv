@@ -507,23 +507,10 @@ err.bad_value,Value not allowed.,Sanda tsy ekena.,Valeur non autorisée.,
 err.not_self,You cannot change your own rights or status.,Tsy azonao ovaina ny Zo sy ny Sata anao manokana.,Vous ne pouvez pas modifier vos propres droits ou statut.,
 about.goals_title,Our goals,Ny tanjonay,Nos objectifs,From the statutes (draft)
 about.goals_intro,We stand on faith in Jesus Christ and the love of God.,Miorina amin'ny finoana an'i Jesosy Kristy sy ny fitiavana an'Andriamanitra izahay.,Nous sommes fondés sur la foi en Jésus-Christ et l'amour de Dieu.,From the statutes (draft)
-about.goal1,Gather and unite young people.,Mampivondrona sy mampiray ny tanora.,Rassembler et unir les jeunes.,From the statutes (draft)
-about.goal2,Grow faith in Jesus Christ and Christian values.,Mampiroborobo ny finoana an'i Jesosy Kristy sy ny soatoavina kristianina.,Faire grandir la foi en Jésus-Christ et les valeurs chrétiennes.,From the statutes (draft)
-about.goal3,"Strengthen fellowship, mutual love and unity among members.","Manamafy ny fihavanana, ny fifankatiavana ary ny firaisankina eo amin'ny samy mpikambana.","Renforcer la fraternité, l'amour mutuel et l'unité entre les membres.",From the statutes (draft)
-about.goal4,Encourage young people to take an active part in the life of the Church.,Mandrisika ny tanora handray anjara mavitrika amin'ny fiainan'ny Fiangonana.,Encourager les jeunes à participer activement à la vie de l'Église.,From the statutes (draft)
-about.goal5,"Organize spiritual, social, cultural and educational activities.","Mikarakara hetsika ara-panahy, ara-tsosialy, ara-kolontsaina ary ara-panabeazana.","Organiser des activités spirituelles, sociales, culturelles et éducatives.",From the statutes (draft)
-about.goal6,"Help young people grow in integrity and be examples of worthy conduct, in line with God's will.","Mamolavola ny tanora ho olom-banona, ho fitaratra amin'ny fitondran-tena mendrika sy mifanaraka amin'ny sitrapon'Andriamanitra.","Former des jeunes intègres, exemples d'une conduite digne et conforme à la volonté de Dieu.",From the statutes (draft)
-about.goal7,Raise young people to be responsible and to live well with others.,Mitaiza ny tanora ho tompon'andraikitra sy mahay miara-monina amin'ny hafa.,Éduquer les jeunes à être responsables et à bien vivre avec les autres.,From the statutes (draft)
-about.goal8,Develop members' talents and skills.,Mampivelatra ny talenta sy ny fahaiza-manaon'ny mpikambana.,Développer les talents et les compétences des membres.,From the statutes (draft)
-about.goal9,Proclaim the Gospel in every area of life.,Mitory ny filazantsara amin'ny lafiny rehetra.,Annoncer l'Évangile dans tous les domaines de la vie.,From the statutes (draft)
-about.acts_title,What we do,Ny asanay,Nos activités,From the statutes (draft)
-about.act1,Meetings and spiritual encouragement.,Fivoriana sy fampaherezam-panahy.,Réunions et encouragement spirituel.,From the statutes (draft)
-about.act2,Bible study and teaching.,Fandalinana sy fampianarana ny Soratra Masina.,Étude et enseignement de la Bible.,From the statutes (draft)
-about.act3,Cultural and social activities.,Hetsika ara-kolontsaina sy ara-tsosialy.,Activités culturelles et sociales.,From the statutes (draft)
-about.act4,Concerts and artistic events.,Fampisehoana sy hetsika ara-kanto.,Concerts et événements artistiques.,From the statutes (draft)
-about.act5,Fundraising for the development of the association.,Hetsika fitadiavam-bola ho fampandrosoana ny fikambanana.,Collectes de fonds pour le développement de l'association.,From the statutes (draft)
-about.act6,Mutual help and solidarity.,Asa fifanampiana sy firaisankina.,Entraide et solidarité.,From the statutes (draft)
-about.act7,Working with the Church and other organizations that share our goals.,Fiaraha-miasa amin'ny Fiangonana sy ireo fikambanana hafa mifanaraka amin'ny tanjon'ny ZA SPaFi.,Collaboration avec l'Église et d'autres associations qui partagent nos objectifs.,From the statutes (draft)
+about.goal1,Proclaim the Gospel in every area of life.,Mitory ny filazantsara amin'ny lafiny rehetra.,Annoncer l'Évangile dans tous les domaines de la vie.,
+about.goal2,"Shape people who set an example of worthy conduct, in line with God's will.",Mamolavola olona ho fitaratra amin'ny fitondran-tena mendrika sy mifanaraka amin'ny sitrapon'Andriamanitra.,Former des personnes qui soient des exemples d'une conduite digne et conforme à la volonté de Dieu.,
+about.goal3,Raise people to be responsible and to live well with others.,Mitaiza olona ho tompon'andraikitra sy mahay miara-monina amin'ny hafa.,Éduquer des personnes responsables et capables de bien vivre avec les autres.,
+about.goal4,Help young people gain experience that makes their studies and work easier.,Mampitombo ny traikefa anan'ny tanora hanamora ny fiatrehan'izy ireo ny fianarana sy ny asa sahaniny.,Renforcer l'expérience des jeunes pour les aider dans leurs études et leur travail.,
 about.structure_title,How we are organized,Ny rafitra mitantana,Notre organisation,From the statutes (draft)
 about.st_assembly_t,General assembly,Fivoriamben'ny mpikambana,Assemblée générale,From the statutes (draft)
 about.st_assembly_d,All members. It adopts the statutes and any changes to them.,Ahitana ny mpikambana rehetra. Izy no mankatò ny Sata sy ny fanovana azy.,Tous les membres. Elle adopte les statuts et leurs modifications.,From the statutes (draft)
@@ -549,3 +536,8 @@ about.join_contact,"Come and meet us on a Sunday, or contact us.",Manatòna anay
 about.trust_founded,Founded,Niorina,Fondée,From the statutes (draft)
 about.founded_value,April 1995,Aprily 1995,Avril 1995,From the statutes (draft)
 about.trust_seat,Headquarters,Foibe,Siège,From the statutes (draft)
+home.fb_title,News from our Facebook page,Vaovao avy amin'ny pejy Facebook-nay,Actualités de notre page Facebook,
+home.fb_intro,"Our latest posts, events and photos.","Ireo zavatra farany navoakanay: hetsika, sary ary vaovao.","Nos dernières publications, événements et photos.",
+home.fb_show,Show the Facebook posts,Asehoy ireo vaovao,Afficher les publications,
+home.fb_open,Open our Facebook page,Sokafy ny pejy Facebook,Ouvrir notre page Facebook,
+home.fb_note,Loads about 1 MB from Facebook.,Mila internet kely (eo amin'ny 1 MB) avy amin'ny Facebook.,Charge environ 1 Mo depuis Facebook.,
