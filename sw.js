@@ -5,11 +5,10 @@
    - Pages, CSS, JS, texts: downloaded fresh when the connection is good; if
      the network is slow (more than 4 s) or off, the saved copy is shown.
    - Apps Script (the Sheet) is never cached here. */
-const CACHE = "zaspafi-v18";
+const CACHE = "zaspafi-v19";
 // Change the number above when you replace a photo or logo with the same name.
 const SHELL = [
-  // public pages only; staff files (entry app, cards, scanner) are saved the
-  // first time they are opened
+  // public pages; the staff files are listed in STAFF below
   "index.html", "mombamomba.html", "fanomezana.html", "fanasana.html", "mpikambana.html",
   "assets/css/style.css",
   "assets/js/config.js", "assets/js/app.js", "assets/js/invite.js",
@@ -19,15 +18,42 @@ const SHELL = [
 ];
 const TIMEOUT = 4000;
 
+// Files of the staff apps (entry app, members' page, cards). They are saved
+// when one of those pages is open while the service worker installs, and
+// whenever they are opened online.
+const STAFF = [
+  "fampidirana.html", "karatra.html", "mpikambana.html",
+  "assets/js/entry.js", "assets/js/cards.js", "assets/js/members.js",
+  "assets/vendor/qrcode.js", "assets/vendor/html5-qrcode.min.js"
+];
+
 self.addEventListener("install", e => {
-  // one missing file must not block the whole install
-  e.waitUntil(caches.open(CACHE)
-    .then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {}))))
-    .then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const c = await caches.open(CACHE);
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const staff = wins.some(w => /(fampidirana|mpikambana|karatra)\.html/.test(w.url));
+    const list = staff ? SHELL.concat(STAFF) : SHELL;
+    // one missing file must not block the whole install
+    await Promise.all(list.map(u => c.add(u).catch(() => {})));
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
-    .then(() => self.clients.claim()));
+  e.waitUntil((async () => {
+    // keep what the phone already had (e.g. the entry app) when the version changes,
+    // so an update never breaks the offline mode
+    const c = await caches.open(CACHE);
+    for (const k of await caches.keys()) {
+      if (k === CACHE) continue;
+      const old = await caches.open(k);
+      for (const req of await old.keys()) {
+        if (/\/assets\/img\//.test(req.url)) continue;          // photos: take the new ones
+        if (!(await c.match(req))) { const res = await old.match(req); if (res) await c.put(req, res); }
+      }
+      await caches.delete(k);
+    }
+    await self.clients.claim();
+  })());
 });
 
 function put(req, res) {

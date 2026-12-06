@@ -479,31 +479,30 @@
   }
 
   /* ---------- Facebook page feed (home page) ----------
-     The Facebook plugin is heavy (about 1 MB), so it is loaded only when the
-     section comes on screen with a fast connection, or when the visitor taps
-     the button. */
+     Facebook's own plugin shows the latest posts of the page. It is loaded
+     when the section comes near the screen; offline, only the link is shown. */
   function renderFacebook() {
     const sec = $("#facebook"), url = (CFG.OFFICIAL || {}).facebook;
     if (!sec || !url) return;
     sec.hidden = false;
     const open = $("#fb-open"); if (open) open.href = url;
-    const box = $("#fb-box"), btn = $("#fb-show");
+    const box = $("#fb-box");
     let done = false;
     function load() {
-      if (done) return; done = true;
+      if (done) return;
+      if (!navigator.onLine) { box.innerHTML = ""; box.hidden = true; return; }
+      done = true;
       const w = Math.max(180, Math.min(500, Math.floor(box.clientWidth || 340)));
       const loc = { mg: "mg_MG", fr: "fr_FR", en: "en_US" }[LANG] || "fr_FR";
       const src = "https://www.facebook.com/plugins/page.php?href=" + encodeURIComponent(url) +
         "&tabs=timeline&width=" + w + "&height=640&small_header=true&adapt_container_width=true&hide_cover=false&show_facepile=false&locale=" + loc;
       box.innerHTML = `<iframe src="${src}" width="${w}" height="640" style="border:none;overflow:hidden" scrolling="no" frameborder="0" allowfullscreen="true" loading="lazy" allow="encrypted-media; picture-in-picture; web-share" title="Facebook"></iframe>`;
     }
-    if (btn) btn.addEventListener("click", load);
-    const c = navigator.connection || {};
-    const fast = !c.saveData && (!c.effectiveType || c.effectiveType === "4g");
-    if (fast && "IntersectionObserver" in window) {
-      const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: "300px" });
+    // shown by itself as soon as the section is near the screen
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: "400px" });
       io.observe(sec);
-    }
+    } else load();
   }
 
   /* ---------- page render ---------- */
