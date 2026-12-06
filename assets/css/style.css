@@ -757,3 +757,15 @@ fieldset.is-invalid { border-radius: 10px; padding: 6px 10px; }
 .fb-box:has(iframe) { padding: 0; background: none; border: 0; }
 .fb-box iframe { max-width: 100%; border-radius: 12px; }
 .fb-link { text-align: center; margin-top: 14px; }
+
+/* entry app: income and expense are two separate screens, green and red */
+.e-big--in { border-color: var(--green); }
+.e-big--in .e-ico { color: var(--green); font-size: 1.5rem; }
+.e-big--out { border-color: var(--red); }
+.e-big--out .e-ico { color: var(--red); font-size: 1.5rem; }
+.money-form--in { border-top: 6px solid var(--green); }
+.money-form--out { border-top: 6px solid var(--red); }
+.money-form--in .money-form__title { color: var(--green); }
+.money-form--out .money-form__title { color: var(--red); }
+.btn--in { background: var(--green); color: #fff; }
+.btn--out { background: var(--red); color: #fff; }

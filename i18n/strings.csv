@@ -539,3 +539,7 @@ about.trust_seat,Headquarters,Foibe,Siège,From the statutes (draft)
 home.fb_title,News from our Facebook page,Vaovao avy amin'ny pejy Facebook-nay,Actualités de notre page Facebook,
 home.fb_intro,"Our latest posts, events and photos.","Ireo zavatra farany navoakanay: hetsika, sary ary vaovao.","Nos dernières publications, événements et photos.",
 home.fb_open,Open our Facebook page,Sokafy ny pejy Facebook,Ouvrir notre page Facebook,
+e.money_in,Money in (income),Vola miditra,Recette,Entry app
+e.money_out,Money out (expense),Vola mivoaka,Dépense,Entry app
+e.save_in,Save as income,Raiketo ho vola miditra,Enregistrer comme recette,Entry app
+e.save_out,Save as expense,Raiketo ho vola mivoaka,Enregistrer comme dépense,Entry app

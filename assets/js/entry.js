@@ -229,7 +229,8 @@
     if (view.name === "home") body = homeHTML();
     else if (view.name === "member") body = memberHTML(view.id);
     else if (view.name === "material") body = materialHTML(view.id);
-    else if (view.name === "money") body = moneyHTML();
+    else if (view.name === "money_in" || view.name === "money") body = moneyHTML("in");
+    else if (view.name === "money_out") body = moneyHTML("out");
     else if (view.name === "attendance") body = attendanceHTML();
     else if (view.name === "donations") body = donationsHTML();
     else if (view.name === "loans") body = loansHTML();
@@ -316,8 +317,9 @@
       ${scan ? `<button class="e-big e-big--scan" data-act="scan"><span class="e-ico">▣</span>${t("e.scan")}</button>` : ""}
       <div class="e-search"><input id="e-search" type="search" placeholder="${t("e.search")}" value="${esc(search)}" autocomplete="off">${results}</div>
       <div class="e-grid">
+        ${can.tx ? `<button class="e-big e-big--in" data-go="money_in"><span class="e-ico">+ Ar</span>${t("e.money_in")}</button>
+          <button class="e-big e-big--out" data-go="money_out"><span class="e-ico">− Ar</span>${t("e.money_out")}</button>` : ""}
         ${can.attendance ? `<button class="e-big" data-go="attendance"><span class="e-ico">✓</span>${t("e.attendance")}</button>` : ""}
-        ${can.tx ? `<button class="e-big" data-go="money"><span class="e-ico">Ar</span>${t("e.money")}</button>` : ""}
         ${can.confirm ? `<button class="e-big" data-go="donations"><span class="e-ico">✔</span>${t("e.confirm_title")}${n ? ` <span class="count">${n}</span>` : ""}</button>` : ""}
         ${can.materials ? `<button class="e-big" data-go="loans"><span class="e-ico">🧰</span>${t("n.loans_title")}${outN ? ` <span class="count">${outN}</span>` : ""}</button>` : ""}
         ${can.members_add ? `<button class="e-big" data-go="newmember"><span class="e-ico">＋</span>${t("e.new_member")}</button>` : ""}
@@ -464,13 +466,14 @@
     return html;
   }
 
-  function moneyHTML() {
+  // Income and expense are two separate screens (no switch to flip by mistake)
+  function moneyHTML(kind) {
     const { t, esc, money } = Z();
     const ws = lists.wallets || [];
+    const out = kind === "out";
     return backHTML() + `
-      <form class="card form" id="f-money">
-        <h3>${t("e.money")}</h3>
-        <div class="seg"><label><input type="radio" name="kind" value="in" checked> ${t("e.in")}</label><label><input type="radio" name="kind" value="out"> ${t("e.out")}</label></div>
+      <form class="card form money-form money-form--${kind}" id="f-money" data-kind="${kind}">
+        <h3 class="money-form__title">${out ? "− " : "+ "}${t(out ? "e.money_out" : "e.money_in")}</h3>
         <div><label>${t("e.amount")}</label><input name="amount" inputmode="numeric" required></div>
         <div><label>${t("e.reason")}</label><input name="reason" required></div>
         ${ws.length ? `<div><label>${t("w.which")}</label>
@@ -483,7 +486,7 @@
         </div>
         <p class="hint">${t("e.money_note")}</p>
         ${lists.me.can.tx_direct ? "" : `<p class="alert alert--ok small">${t("e.money_pending_note")}</p>`}
-        <button class="btn btn--gold" type="submit">${t("e.save")}</button>
+        <button class="btn ${out ? "btn--out" : "btn--in"}" type="submit">${t(out ? "e.save_out" : "e.save_in")}</button>
       </form>`;
   }
 
@@ -791,7 +794,7 @@
       e.preventDefault();
       const amount = Z().num(mon.amount.value);
       if (!(amount > 0) || !mon.reason.value.trim()) { flash = t("err.missing_fields"); render(); return; }
-      const kind = mon.querySelector("input[name=kind]:checked").value;
+      const kind = mon.dataset.kind === "out" ? "out" : "in";
       const wallet = mon.wallet ? mon.wallet.value : "";
       const wName = wallet ? ((lists.wallets || []).find(w => w.id === wallet) || {}).name : "";
       enqueue("tx", { kind, amount, reason: mon.reason.value.trim(), category: mon.category.value.trim(), date: mon.date.value || today(), wallet },
@@ -805,7 +808,7 @@
       const warn = () => {
         const box = mon.querySelector("#w-warn"); if (!box) return;
         const w = (lists.wallets || []).find(x => x.id === mon.wallet.value);
-        const out = mon.querySelector("input[name=kind]:checked").value === "out";
+        const out = mon.dataset.kind === "out";
         const amount = Z().num(mon.amount.value);
         box.innerHTML = w && out && amount > (w.balance || 0) ? `<div class="alert alert--warn small">${t("w.over", { name: Z().esc(w.name), amount: money(w.balance || 0) })}</div>` : "";
       };
