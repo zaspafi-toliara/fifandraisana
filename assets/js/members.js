@@ -274,10 +274,33 @@
     const r = await api("me");
     if (!r.ok) { logout(r.error === "session_expired" ? "m.session_expired" : "m.error"); return; }
     data = r; fullFinance = null;
+    registerPush();
     if (!comm) comm = data.member.commission && (data.commissions || []).includes(data.member.commission) ? data.member.commission : "mine";
   }
+  /* ---------- Android app: notifications ----------
+     Inside the app, window.ZAApp gives this phone's Firebase address; it is
+     saved in the Sheet (tab "Finday app") so the phone gets the notifications. */
+  const PUSH_KEY = "za_push_sent";
+  function pushTok() { try { return window.ZAApp ? String(window.ZAApp.pushToken() || "") : ""; } catch (e) { return ""; } }
+  function registerPush(tries) {
+    if (!window.ZAApp || !token || !data || data.sample) return;
+    const tok = pushTok();
+    if (!tok) { if ((tries || 0) < 10) setTimeout(() => registerPush((tries || 0) + 1), 3000); return; }
+    const mark = data.member.id + "|" + tok;
+    let done = ""; try { done = localStorage.getItem(PUSH_KEY) || ""; } catch (e) { /* ignore */ }
+    if (done === mark) return;
+    let device = ""; try { device = window.ZAApp.device(); } catch (e) { /* ignore */ }
+    api("push_register", { fcm: tok, device }).then(r => {
+      if (r && r.ok) { try { localStorage.setItem(PUSH_KEY, mark); } catch (e) { /* ignore */ } }
+    }).catch(() => {});
+  }
   function logout(msg) {
-    if (token && msg === undefined) api("logout").catch(() => {});
+    if (token && msg === undefined) {
+      const tok = pushTok();
+      try { localStorage.removeItem(PUSH_KEY); } catch (e) { /* ignore */ }
+      // stop the notifications for this phone, then close the session
+      (tok ? api("push_unregister", { fcm: tok }).catch(() => {}) : Promise.resolve()).then(() => api("logout").catch(() => {}));
+    }
     token = null; data = null; fullFinance = null; saveToken(null); drawer = false; form = null;
     tab = "home"; saveTab();
     message = msg || ""; render();
@@ -724,7 +747,7 @@
     const { t, esc } = Z();
     const st = sentTasks[x.id];
     if (st === "sending") return `<button class="btn btn--outline btn--small" disabled>${t("n.sending")}</button>`;
-    if (typeof st === "number") return `<span class="badge badge--done">✓ ${t("n.sent", { n: st })}</span>`;
+    if (st && typeof st === "object") return `<span class="badge badge--done">✓ ${t("n.sent", { n: st.sms })}${st.app ? " · " + t("n.app_sent", { n: st.app }) : ""}</span>`;
     return `<button class="btn btn--outline btn--small" data-notify-task="${esc(x.id)}">📩 ${t("n.task_btn")}</button>${st === "error" ? ` <span class="badge badge--late">${t("n.error")}</span>` : ""}`;
   }
 
@@ -733,7 +756,7 @@
     const { t, esc } = Z();
     if (bcStep === "sent") return `
       <div class="card notify">
-        <div class="alert alert--ok">✓ ${t("n.done", { n: bcPreview ? bcPreview.count : "" })}</div>
+        <div class="alert alert--ok">✓ ${t("n.done", { n: bcPreview ? bcPreview.count : "" })}${bcPreview && bcPreview.app ? "<br>📱 " + t("n.app_sent", { n: bcPreview.app }) : ""}</div>
         <p class="sms-preview">${esc(bcPreview ? bcPreview.text : "")}</p>
         <button class="btn btn--outline btn--small" data-bc="new">${t("n.new")}</button>
       </div>`;
@@ -793,7 +816,7 @@
     busy = true; bcMsg = ""; render();
     try {
       const r = await api("broadcast", bc);
-      if (r.ok) { bcStep = "sent"; bcPreview = { text: r.text, count: r.sent }; }
+      if (r.ok) { bcStep = "sent"; bcPreview = { text: r.text, count: r.sent, app: r.pushed || 0 }; }
       else if (r.error === "session_expired") return logout("m.session_expired");
       else bcMsg = r.error === "sms_failed" ? "n.error" : "err." + r.error;
     } catch (e) { bcMsg = "m.error"; }
@@ -803,7 +826,7 @@
     sentTasks[id] = "sending"; render();
     try {
       const r = await api("notify_task", { task_id: id });
-      sentTasks[id] = r.ok ? r.sent : "error";
+      sentTasks[id] = r.ok ? { sms: r.sent || 0, app: r.pushed || 0 } : "error";
       if (!r.ok && r.error === "session_expired") return logout("m.session_expired");
     } catch (e) { sentTasks[id] = "error"; }
     render();

@@ -595,7 +595,7 @@
     remindMsg[key] = t("n.sending"); render();
     try {
       const r = await api("notify_materials", { material_ids: materialIds });
-      remindMsg[key] = r.ok ? "✓ " + t("n.sent", { n: r.sent }) : "⚠ " + t("n.error");
+      remindMsg[key] = r.ok ? "✓ " + t("n.sent", { n: r.sent }) + (r.pushed ? " · " + t("n.app_sent", { n: r.pushed }) : "") : "⚠ " + t("n.error");
       if (!r.ok && r.error === "session_expired") return logout("m.session_expired");
     } catch (e) { remindMsg[key] = "⚠ " + t("n.error"); }
     render();

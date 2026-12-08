@@ -10,6 +10,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -35,6 +36,7 @@ public class MainActivity extends Activity {
 
     private static final int REQ_FILE = 1;
     private static final int REQ_CAMERA = 2;
+    private static final int REQ_NOTIF = 3;
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
@@ -116,10 +118,56 @@ public class MainActivity extends Activity {
         // files the page offers for download: open them in the browser
         web.setDownloadListener((url, userAgent, contentDisposition, mimeType, length) -> openIntent(Uri.parse(url)));
 
-        if (savedInstanceState != null) {
+        // notifications: channel, this phone's Firebase address, permission (Android 13+)
+        Push.createChannel(this);
+        Push.fetchToken(this);
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF);
+        }
+        // the members' page reads the Firebase address through window.ZAApp
+        web.addJavascriptInterface(new Bridge(), "ZAApp");
+
+        String fromNotification = ourUrl(getIntent().getStringExtra("url"));
+        if (fromNotification != null) {
+            web.loadUrl(fromNotification);
+        } else if (savedInstanceState != null) {
             web.restoreState(savedInstanceState);
         } else {
             web.loadUrl(HOME);
+        }
+    }
+
+    /** Tapping a notification while the app is already open. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String url = ourUrl(intent.getStringExtra("url"));
+        if (url != null) web.loadUrl(url);
+        else if (intent.hasExtra("url") || intent.hasExtra("google.message_id")) web.loadUrl(HOME);
+    }
+
+    /** Only links to our own site are opened from a notification. */
+    private String ourUrl(String url) {
+        if (url == null || url.isEmpty()) return null;
+        Uri u = Uri.parse(url);
+        boolean ours = "https".equals(u.getScheme()) && HOST.equalsIgnoreCase(u.getHost())
+                && u.getPath() != null && u.getPath().startsWith(PATH);
+        return ours ? url : null;
+    }
+
+    /** Small bridge for the website (members.js). */
+    private class Bridge {
+        @JavascriptInterface
+        public String pushToken() {
+            String t = Push.token(MainActivity.this);
+            if (t.isEmpty()) Push.fetchToken(MainActivity.this);
+            return t;
+        }
+
+        @JavascriptInterface
+        public String device() {
+            return Build.MANUFACTURER + " " + Build.MODEL + " (Android " + Build.VERSION.RELEASE + ")";
         }
     }
 

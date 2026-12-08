@@ -2,6 +2,13 @@ plugins {
     id 'com.android.application'
 }
 
+// Notifications (Firebase): google-services.json is written by GitHub Actions
+// from the GOOGLE_SERVICES_JSON secret. Without it the app still builds,
+// only without notifications.
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
+}
+
 // The build number from GitHub Actions becomes the version, so each new APK
 // installs over the previous one.
 def vc = (System.getenv("VERSION_CODE") ?: "1").toInteger()
@@ -43,4 +50,10 @@ android {
         checkReleaseBuilds false
         abortOnError false
     }
+}
+
+dependencies {
+    // Firebase 33.x still supports Android 5.0 (minSdk 21)
+    implementation platform('com.google.firebase:firebase-bom:33.7.0')
+    implementation 'com.google.firebase:firebase-messaging'
 }

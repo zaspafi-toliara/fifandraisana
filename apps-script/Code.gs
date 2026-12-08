@@ -73,6 +73,11 @@ const S = {
     headers: ["ID", "Anarana", "Tanjona", "Aseho", "Ambiny", "Sata", "Daty namoronana", "Vola ankehitriny", "Isan-jato", "Fanamarihana"],
     widths:  [70, 220, 120, 80, 80, 110, 130, 140, 90, 300]
   },
+  devices: {
+    name: "Finday app",
+    headers: ["ID mpikambana", "Token", "Daty", "Fitaovana"],
+    widths:  [120, 420, 150, 200]
+  },
   calendar: {
     name: "Kalandrie",
     headers: ["Daty", "Antony (tsy aseho)"],
@@ -154,6 +159,9 @@ function onOpen() {
     .addItem("SMS: andramo (alefa SMS iray)", "smsTest")
     .addItem("SMS: alefaso isan'andro ny fampahatsiahivana", "installReminderTrigger")
     .addItem("SMS: ajanony ny fampahatsiahivana", "removeReminderTrigger")
+    .addSeparator()
+    .addItem("App: ampidiro ny lakile Firebase", "pushSetCredentials")
+    .addItem("App: andramo (notification iray)", "pushTest")
     .addToUi();
 }
 
@@ -302,6 +310,8 @@ function doPost(e) {
                             const id = savePhoto_(m["ID"], b.image);
                             return id ? { ok: true, photo: id } : { ok: false, error: "bad_image" };
                           }));
+      case "push_register":   return json_(withMember_(body, pushRegister_));
+      case "push_unregister": return json_(withMember_(body, pushUnregister_));
       case "logout":      logout_(body.token); return json_({ ok: true });
       default:            return json_({ ok: false, error: "unknown_action" });
     }
@@ -1132,7 +1142,8 @@ function sendReminders() {
       ? members.filter(x => String(x["ID"]).toUpperCase() === who.toUpperCase())
       : members.filter(x => String(x["Vaomiera"]).toLowerCase() === who.toLowerCase());
     const phones = targets.map(x => x["Finday"]).filter(Boolean);
-    if (!phones.length) return;
+    const appIds = targets.map(x => String(x["ID"]));
+    if (!phones.length && !pushCount_(appIds)) return;
 
     const title = String(t["Asa"]).slice(0, 60);
     const text = kind === "before"
@@ -1140,13 +1151,13 @@ function sendReminders() {
       : kind === "today"
         ? "ZA SPaFi: Androany no fe-potoan'ny asa: " + title + ". Rehefa vita, mariho ao amin'ny tranonkala. Misaotra!"
         : "ZA SPaFi: Tara ny asa: " + title + " (fe-potoana " + fmt(due) + "). Mariho ao amin'ny tranonkala raha efa vita. Misaotra!";
-    const res = smsSend_(phones, text);
-    if (res.ok) {
-      logSh.appendRow([new Date(), "SMS", "reminder", title + " → " + targets.map(x => x["ID"]).join(", "), key]);
+    const res = phones.length ? smsSend_(phones, text) : { ok: false, error: "no_phone" };
+    const pushed = pushToMembers_(appIds, text);
+    if (res.ok || pushed) {
+      logSh.appendRow([new Date(), "SMS", "reminder", title + " → " + targets.map(x => x["ID"]).join(", ") + (pushed ? " (+" + pushed + " app)" : ""), key]);
       count += phones.length;
-    } else {
-      console.error("SMS failed for task " + t["ID"] + ": " + res.error);
     }
+    if (!res.ok && phones.length) console.error("SMS failed for task " + t["ID"] + ": " + res.error);
   });
 }
 
@@ -1229,10 +1240,12 @@ function broadcast_(m, b) {
   const text = broadcastText_(b);
   if (!text) return { ok: false, error: "missing_fields" };
   const people = activePhones_();
-  if (b.preview) return { ok: true, text, count: people.length };
+  if (b.preview) return { ok: true, text, count: people.length, app: pushCount_(activeIds_()) };
   const res = smsSend_(people.map(x => x["Finday"]), text);
   if (res.ok) logSms_(m, "broadcast", text, res.sent);
-  return res.ok ? { ok: true, sent: res.sent, text } : { ok: false, error: "sms_failed", detail: res.error };
+  const pushed = pushToMembers_(activeIds_(), text);
+  if (!res.ok && pushed) return { ok: true, sent: 0, pushed, text, sms_error: res.error };
+  return res.ok ? { ok: true, sent: res.sent, pushed, text } : { ok: false, error: "sms_failed", detail: res.error };
 }
 
 /* 2. Task reminder sent now (Birao, Mpandrindra) */
@@ -1244,12 +1257,15 @@ function notifyTask_(m, b) {
   const targets = /^ZA-\d+$/i.test(who)
     ? activePhones_(x => String(x["ID"]).toUpperCase() === who.toUpperCase())
     : activePhones_(x => String(x["Vaomiera"]).toLowerCase() === (who || String(t["Vaomiera"] || "")).toLowerCase());
-  if (!targets.length) return { ok: false, error: "no_phone" };
+  const appIds = taskTargetIds_(who || String(t["Vaomiera"] || ""));
+  if (!targets.length && !pushCount_(appIds)) return { ok: false, error: "no_phone" };
   const due = t["Fe-potoana"] instanceof Date ? " Fe-potoana: " + Utilities.formatDate(t["Fe-potoana"], TZ, "dd/MM/yyyy") + "." : "";
   const text = "ZA SPaFi: Fampahatsiahivana. Asa: " + String(t["Asa"]).slice(0, 80) + "." + due + " Rehefa vita, mariho ao amin'ny tranonkala. Misaotra!";
-  const res = smsSend_(targets.map(x => x["Finday"]), text);
+  const res = targets.length ? smsSend_(targets.map(x => x["Finday"]), text) : { ok: false, error: "no_phone" };
   if (res.ok) logSms_(m, "task", text, res.sent);
-  return res.ok ? { ok: true, sent: res.sent } : { ok: false, error: "sms_failed", detail: res.error };
+  const pushed = pushToMembers_(appIds, text);
+  if (!res.ok && pushed) return { ok: true, sent: 0, pushed };
+  return res.ok ? { ok: true, sent: res.sent, pushed } : { ok: false, error: "sms_failed", detail: res.error };
 }
 
 /* 3. Materials not returned (Birao, Mpandrindra, Vaomiera Fitaovana): one SMS per member, naming the items */
@@ -1261,10 +1277,11 @@ function notifyMaterials_(m, b) {
   const byMember = {};
   open.forEach(l => { (byMember[String(l["ID mpikambana"])] = byMember[String(l["ID mpikambana"])] || []).push(l); });
   const members = activePhones_();
-  let sent = 0, missing = 0;
+  let sent = 0, missing = 0, pushed = 0;
   Object.keys(byMember).forEach(id => {
     const p = members.find(x => String(x["ID"]) === id);
-    if (!p) { missing++; return; }
+    const hasApp = pushCount_([id]) > 0;
+    if (!p && !hasApp) { missing++; return; }
     const names = byMember[id].map(l => {
       const x = mats.find(y => String(y["ID"]) === String(l["ID fitaovana"])) || {};
       const type = String(x["Karazany"] || ""), desc = String(x["Famaritana"] || "");
@@ -1272,10 +1289,149 @@ function notifyMaterials_(m, b) {
       return [label, x["Habe"]].filter(Boolean).join(" ") || String(l["ID fitaovana"]);
     });
     const text = "ZA SPaFi: Fampahatsiahivana. Mbola eo aminao: " + names.join(", ").slice(0, 200) + ". Mba averina amin'ny Vaomiera Fitaovana azafady. Misaotra!";
+    if (hasApp) pushed += pushToMembers_([id], text);
+    if (!p) return;
     const res = smsSend_([p["Finday"]], text);
-    if (res.ok) { sent++; logSms_(m, "materials", text, 1); } else missing++;
+    if (res.ok) { sent++; logSms_(m, "materials", text, 1); } else if (!hasApp) missing++;
   });
-  return { ok: true, sent, missing };
+  return { ok: true, sent, missing, pushed };
+}
+
+/* ==========================================================================
+   Notifications in the Android app (Firebase Cloud Messaging)
+   Every SMS sent from the website (meeting, task, materials) and the daily
+   task reminders are also sent as an app notification to members who
+   installed the app and logged in once (tab "Finday app").
+   Set up once: menu ZA SPaFi > App: ampidiro ny lakile Firebase
+   (paste the service-account JSON downloaded from Firebase).
+   ========================================================================== */
+const PUSH_TITLE = "ZA SPaFi Toliara";
+
+function pushSetCredentials() {
+  const ui = SpreadsheetApp.getUi();
+  const r = ui.prompt("Firebase", "Apetaho eto ny votoatin'ny rakitra JSON (service account) azo tao amin'ny Firebase:", ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  let sa;
+  try { sa = JSON.parse(r.getResponseText().trim()); } catch (e) { ui.alert("Tsy JSON mety. Adikao avokoa ny votoatin'ilay rakitra."); return; }
+  if (!sa.client_email || !sa.private_key || !sa.project_id) { ui.alert("Tsy hita ao ny client_email / private_key / project_id."); return; }
+  PropertiesService.getScriptProperties().setProperty("FCM_SA", JSON.stringify({
+    project_id: sa.project_id, client_email: sa.client_email, private_key: sa.private_key }));
+  CacheService.getScriptCache().remove("fcm_access");
+  ui.alert("Voatahiry ny lakile Firebase (" + sa.project_id + ").");
+}
+
+function pushTest() {
+  const ui = SpreadsheetApp.getUi();
+  const r = ui.prompt("Notification fanandramana", "ID mpikambana (oh: ZA-001):", ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const id = r.getResponseText().trim().toUpperCase();
+  if (!pushCount_([id])) { ui.alert("Tsy mbola nisoratra tao amin'ny app (tsy hita ao amin'ny \"" + S.devices.name + "\") i " + id + "."); return; }
+  const n = pushToMembers_([id], "Notification fanandramana. Mandeha tsara ny app!");
+  ui.alert(n ? "Lasa ny notification (" + n + ")." : "Tsy lasa. Jereo ny lakile Firebase sy ny Executions.");
+}
+
+function pushRegister_(m, b) {
+  const tok = String(b.fcm || "").trim();
+  if (!tok || tok.length > 4096) return { ok: false, error: "bad_value" };
+  const sh = sheet_("devices");
+  const data = sh.getDataRange().getValues();
+  const row = [String(m["ID"]), tok, new Date(), String(b.device || "").slice(0, 80)];
+  for (let i = data.length - 1; i >= 1; i--) {
+    if (String(data[i][1]) === tok) { sh.getRange(i + 1, 1, 1, 4).setValues([row]); return { ok: true }; }
+  }
+  sh.appendRow(row);
+  return { ok: true };
+}
+function pushUnregister_(m, b) {
+  pushRemoveTokens_([String(b.fcm || "")]);
+  return { ok: true };
+}
+function pushRemoveTokens_(tokens) {
+  const set = new Set(tokens.filter(Boolean));
+  if (!set.size) return;
+  const sh = sheet_("devices");
+  const data = sh.getDataRange().getValues();
+  for (let i = data.length - 1; i >= 1; i--) if (set.has(String(data[i][1]))) sh.deleteRow(i + 1);
+}
+
+function activeIds_() {
+  return rows_("members").filter(x => x["ID"] && x["Sata"] !== "Tsy mavitrika").map(x => String(x["ID"]));
+}
+/* a task's person (ZA-001) or commission (Hira sy mozika) -> member IDs */
+function taskTargetIds_(who) {
+  who = String(who || "").trim();
+  if (!who) return [];
+  const all = rows_("members").filter(x => x["ID"] && x["Sata"] !== "Tsy mavitrika");
+  return (/^ZA-\d+$/i.test(who)
+    ? all.filter(x => String(x["ID"]).toUpperCase() === who.toUpperCase())
+    : all.filter(x => String(x["Vaomiera"]).toLowerCase() === who.toLowerCase())).map(x => String(x["ID"]));
+}
+function pushTokens_(ids) {
+  const want = new Set(ids.map(x => String(x).toUpperCase()));
+  let rows = [];
+  try { rows = rows_("devices"); } catch (e) { return []; }     // tab not created yet
+  return rows.filter(r => r["Token"] && want.has(String(r["ID mpikambana"]).toUpperCase())).map(r => String(r["Token"]));
+}
+function pushCount_(ids) { return pushTokens_(ids).length; }
+
+/* OAuth token for FCM, made from the service account (cached 50 min) */
+function fcmAccess_() {
+  const raw = PropertiesService.getScriptProperties().getProperty("FCM_SA");
+  if (!raw) return null;
+  const sa = JSON.parse(raw);
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get("fcm_access");
+  if (cached) return { token: cached, project: sa.project_id };
+  const now = Math.floor(Date.now() / 1000);
+  const enc = o => Utilities.base64EncodeWebSafe(JSON.stringify(o)).replace(/=+$/, "");
+  const head = enc({ alg: "RS256", typ: "JWT" });
+  const claim = enc({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 });
+  const sig = Utilities.base64EncodeWebSafe(Utilities.computeRsaSha256Signature(head + "." + claim, sa.private_key)).replace(/=+$/, "");
+  const res = UrlFetchApp.fetch("https://oauth2.googleapis.com/token", {
+    method: "post", muteHttpExceptions: true,
+    payload: { grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: head + "." + claim + "." + sig }
+  });
+  if (res.getResponseCode() !== 200) { console.error("FCM auth: " + res.getContentText().slice(0, 300)); return null; }
+  const token = JSON.parse(res.getContentText()).access_token;
+  cache.put("fcm_access", token, 3000);
+  return { token, project: sa.project_id };
+}
+
+/* Sends one notification to every phone of these members. Returns how many phones got it. */
+function pushToMembers_(ids, text, url) {
+  try {
+    const tokens = Array.from(new Set(pushTokens_(ids || [])));
+    if (!tokens.length) return 0;
+    const auth = fcmAccess_();
+    if (!auth) return 0;
+    const body = String(text || "").replace(/^ZA SPaFi:\s*/, "").slice(0, 900);
+    const link = url || membersUrl_();
+    const reqs = tokens.map(tok => ({
+      url: "https://fcm.googleapis.com/v1/projects/" + auth.project + "/messages:send",
+      method: "post", contentType: "application/json", muteHttpExceptions: true,
+      headers: { Authorization: "Bearer " + auth.token },
+      payload: JSON.stringify({ message: {
+        token: tok,
+        notification: { title: PUSH_TITLE, body: body },
+        data: { url: link, title: PUSH_TITLE, body: body },
+        android: { priority: "high", notification: { channel_id: "zaspafi", color: "#1b3a8a", sound: "default" } }
+      } })
+    }));
+    let ok = 0; const dead = [];
+    UrlFetchApp.fetchAll(reqs).forEach((res, i) => {
+      const code = res.getResponseCode();
+      if (code === 200) { ok++; return; }
+      const txt = res.getContentText();
+      if (code === 404 || /UNREGISTERED|registration-token-not-registered|not a valid FCM registration token/i.test(txt)) dead.push(tokens[i]);
+      else console.error("FCM " + code + ": " + txt.slice(0, 300));
+    });
+    if (dead.length) pushRemoveTokens_(dead);
+    return ok;
+  } catch (e) {
+    console.error("push: " + e);
+    return 0;
+  }
 }
 
 /* ==========================================================================

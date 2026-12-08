@@ -279,3 +279,15 @@ Phone app → scan or search a member → card **Mombamomba ny mpikambana**:
 - Every change is written in **Tantara** (old → new).
 
 Welcome SMS for new members now reads: "Tongasoa atao amin'ny fikambanana ZA SPaFi Toliara {anarana}, / Ity ny rohy idiranao amin'ny tranokalantsika (siteweb): {rohy} / Ity no ID sy PIN hidiranao amin'ny pejy natokana ho an'ny mpikambana (aza zaraina) / ID: … / PIN: …".
+
+
+### 5.18 Notifications in the Android app (Firebase)
+
+- Paste the new `Code.gs`, then **Deploy → Manage deployments → Edit → New version**.
+- Run **ZA SPaFi → Hamorona ny takelaka (setup)** once: it creates the tab **Finday app**
+  (one row per phone: member ID, Firebase token, date, phone model).
+- Add the Firebase key: **ZA SPaFi → App: ampidiro ny lakile Firebase** (see `android/README.md`, step 3).
+- From then on, every SMS sent from the website (meeting/event, task reminder, materials to return)
+  and the daily task reminders are also sent as an app notification. The SMS are unchanged.
+- Test: **ZA SPaFi → App: andramo (notification iray)**.
+- Errors are written in Apps Script → **Executions** (lines starting with "FCM" or "push").
