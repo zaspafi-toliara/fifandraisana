@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="mg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d4e89">
+  <meta name="description" content="Fianarana solfa ho an'ny amboarampeo — mandeha na tsy misy internet">
+  <title>Fianarana Solfa</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <a href="../mpikambana.html" id="btn-home" title="Hiverina amin'ny ZA SPaFi" style="text-decoration:none">🏠</a>
+    <h1>🎵 Fianarana Solfa</h1>
+    <button id="btn-tuner" title="Fanamarinana feo">🎯</button>
+    <button id="btn-help" title="Torolalana">?</button>
+    <button id="btn-settings" title="Fikirana">⚙️</button>
+  </header>
+
+  <main>
+    <section class="view" id="v-lesona"></section>
+    <section class="view" id="v-hira"></section>
+    <section class="view" id="v-hiraho"></section>
+    <section class="view" id="v-takelaka"></section>
+    <section class="view" id="v-tuner"></section>
+    <section class="view" id="v-ex"></section>
+    <section class="view" id="v-help">
+      <div class="card">
+        <h2>❓ Torolalana</h2>
+        <h3>Ny fanoratana solfa ampiasaina</h3>
+        <table class="res">
+          <tr><td><code>d r m f s l t</code></td><td>dô ré mi fa sol la si</td></tr>
+          <tr><td><code>d'</code> &nbsp; <code>s,</code></td><td>' = octave ambony · , = octave ambany</td></tr>
+          <tr><td><code>|</code></td><td>mesure</td></tr>
+          <tr><td><code>:</code></td><td>temps</td></tr>
+          <tr><td><code>d.r</code></td><td>demi-temps (ti-ki)</td></tr>
+          <tr><td><code>d.,r</code></td><td>d = ¾ temps, r = ¼ temps</td></tr>
+          <tr><td><code>-.fm</code></td><td>(Fanoratana) tohizana ½, dia f sy m ¼ avy</td></tr>
+          <tr><td><code>-</code></td><td>tohizana ny feo teo aloha</td></tr>
+          <tr><td>(banga)</td><td>silence</td></tr>
+          <tr><td><code>fi si ri di</code></td><td>dièse: miakatra demi-ton</td></tr>
+          <tr><td><code>ta</code> (te)</td><td>bémol: t midina demi-ton</td></tr>
+          <tr><td><code>‖: :‖ · D.C. · D.S. · § · Fine</code></td><td>reprise sy fiverenana (lesona 10)</td></tr>
+        </table>
+        <h3 style="margin-top:12px">Ireo pejy</h3>
+        <p>📚 <b>Lesona</b>: lesona 11 misesy, fanazarana maro isaky ny lesona, ary <b>fanazarana fanampiny</b> tsy misy farany.<br>
+          🎙 <b>Hirao</b> (Vaomiera Hira sy mozika): hirao ny feo iray (na ampidiro rakitra feo efa voarakitra) dia soratan'ny app ho solfa, ary azo alefa any amin'ny «Fanoratana solfa».<br>
+          📖 <b>Hira</b>: hira voatahiry ho an'ny amboarampeo — vakio ny solfa, alefaso, ovay ny hamafin'ny feo tsirairay sy ny hafainganana (tsy azo ovaina ny solfa).<br>
+          ✍️ <b>Fanoratana solfa</b> (Vaomiera Hira sy mozika): soraty isaky ny temps ny Solo + S A T B sy ny tononkira (efa voasoratra ny <code>:</code>), alefaso ny feo tsirairay na daholo, avoahy ho PDF.<br>
+          🎯 (ambony): fanamarinana feo — asehony izay feo hiranao.</p>
+        <h3>Toro-hevitra</h3>
+        <ul>
+          <li>Apetraho ao amin'ny ⚙️ raha <b>lehilahy</b> ianao (Ténor, Basse): octave iray ambany no hitendrena ny feo.</li>
+          <li>Isaky ny fanazarana: henoy ny clef, avy eo <b>mesure iray</b> métronome, dia hirao.</li>
+          <li>Mihira ao amin'ny toerana mangina, telefaonina 20–40 cm eo anoloanao.</li>
+          <li>Raha mihira miaraka amin'ny feo alefan'ny app: ampiasao ny écouteur.</li>
+          <li>Ny app dia mandeha <b>tsy misy internet</b> rehefa nosokafana indray mandeha. Ao amin'ny Chrome: ⋮ → «Installer l'application».</li>
+          <li>Ny hira ao amin'ny 📖 Hira dia zarain'ny Vaomiera Hira sy mozika ho an'ny amboarampeo rehetra, ary voatahiry ao amin'ny finday mba hovakiana na tsy misy internet aza.</li>
+        </ul>
+        <p class="muted">Fianarana Solfa — ZA SPaFi Toliara.</p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom">
+    <a href="#" data-v="lesona"><span>📚</span>Lesona</a>
+    <a href="#" data-v="hira"><span>📖</span>Hira</a>
+    <a href="#" data-v="takelaka" class="writer-only"><span>✍️</span>Fanoratana</a>
+    <a href="#" data-v="hiraho" class="writer-only"><span>🎙</span>Hirao</a>
+  </nav>
+
+  <div id="login" class="loginbox"></div>
+  <div id="toast" class="toast"></div>
+  <div id="modal" class="modal"><div class="sheet"></div></div>
+
+  <script src="../assets/js/config.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/music.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/pitch.js"></script>
+  <script src="js/staff.js"></script>
+  <script src="js/lessons.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/practice.js"></script>
+  <script src="js/transcribe.js"></script>
+  <script src="js/takelaka.js"></script>
+</body>
+</html>

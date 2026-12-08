@@ -586,3 +586,4 @@ m.feesall_search,Search an ID or a name,Hitady ID na anarana,Chercher un ID ou u
 m.feesall_unpaid_only,Only those with unpaid months,Ireo mbola misy tsy voaloa ihany,Seulement ceux avec des mois impayés,All fees (Birao)
 m.feesall_count,{n} members,Mpikambana {n},{n} membres,All fees (Birao)
 m.feesall_tap_hint,Tap an ID to see the name. Red number = unpaid months.,Tsindrio ny ID hahitana ny anarana. Isa mena = volana tsy voaloa.,Touchez un ID pour voir le nom. Chiffre rouge = mois impayés.,All fees (Birao)
+m.solfa,Learn sol-fa,Fianarana Solfa,Apprendre le solfège,Link to the sol-fa app

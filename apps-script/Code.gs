@@ -73,6 +73,11 @@ const S = {
     headers: ["ID", "Anarana", "Tanjona", "Aseho", "Ambiny", "Sata", "Daty namoronana", "Vola ankehitriny", "Isan-jato", "Fanamarihana"],
     widths:  [70, 220, 120, 80, 80, 110, 130, 140, 90, 300]
   },
+  songs: {
+    name: "Hira solfa",
+    headers: ["ID", "Lohateny", "Mpamorona", "Dô dia", "Gadona", "Mesure", "Nohavaozina", "Nampiditra", "Solfa 1", "Solfa 2", "Solfa 3", "Solfa 4"],
+    widths:  [120, 300, 180, 70, 70, 70, 150, 120, 200, 120, 120, 120]
+  },
   messages: {
     name: "Hafatra",
     headers: ["ID", "ID mpikambana", "Daty", "Karazany", "Hafatra", "Voavaky", "Voafafa"],
@@ -315,6 +320,10 @@ function doPost(e) {
                             const id = savePhoto_(m["ID"], b.image);
                             return id ? { ok: true, photo: id } : { ok: false, error: "bad_image" };
                           }));
+      case "songs":           return json_(withMember_(body, songsList_));
+      case "song_get":        return json_(withMember_(body, songGet_));
+      case "song_save":       return json_(withMember_(body, songSave_));
+      case "song_delete":     return json_(withMember_(body, songDelete_));
       case "msg_read":        return json_(withMember_(body, msgRead_));
       case "msg_delete":      return json_(withMember_(body, msgDelete_));
       case "push_register":   return json_(withMember_(body, pushRegister_));
@@ -510,7 +519,8 @@ function rights_(m) {
     members_admin: m["Zo"] === "Mpandrindra",                         // change everything: Birao, Andraikitra, Zo, Sata, Sokajy…
     broadcast: m["Vaomiera"] === "Fifandraisana" || m["Zo"] === "Mpandrindra",  // SMS announcement to everyone
     letters: office || m["Vaomiera"] === "Fifandraisana",                      // official letters (taratasy.html)
-    wallets: office || treasurer                                                // add / edit the wallets (Kitapo)
+    wallets: office || treasurer,                                               // add / edit the wallets (Kitapo)
+    solfa: office || m["Vaomiera"] === "Hira sy mozika"                         // write and share songs (Fianarana Solfa)
   };
 }
 function canAny_(m) { const r = rights_(m); return r.tx || r.fees || r.confirm || r.materials || r.attendance || r.cards || r.members_add; }
@@ -1328,6 +1338,64 @@ function notifyMaterials_(m, b) {
     if (res.ok) { sent++; logSms_(m, "materials", text, 1); } else if (!hasApp) missing++;
   });
   return { ok: true, sent, missing, pushed };
+}
+
+/* ==========================================================================
+   Fianarana Solfa: songs shared by the Vaomiera Hira sy mozika (tab "Hira solfa")
+   The song (JSON written by «Fanoratana solfa») is split over the "Solfa 1..4"
+   columns because a Sheet cell holds at most 50 000 characters.
+   Every member can read them; only the "solfa" right can save or remove them.
+   ========================================================================== */
+const SONG_CHUNK = 45000, SONG_PARTS = 4;
+
+function songRow_(r) {
+  return { id: String(r["ID"]), title: String(r["Lohateny"] || ""), author: String(r["Mpamorona"] || ""),
+    key: String(r["Dô dia"] || ""), ts: String(r["Gadona"] || ""), measures: Number(r["Mesure"]) || 0,
+    updated: r["Nohavaozina"] instanceof Date ? r["Nohavaozina"].getTime() : Number(r["Nohavaozina"]) || 0 };
+}
+function songsList_(m) {
+  let rows = [];
+  try { rows = rows_("songs"); } catch (e) { return { ok: true, songs: [] }; }
+  const songs = rows.filter(r => r["ID"] && r["Lohateny"]).map(songRow_)
+    .sort((a, b) => a.title.localeCompare(b.title));
+  return { ok: true, songs };
+}
+function songGet_(m, b) {
+  const r = rows_("songs").find(x => String(x["ID"]) === String(b.id || ""));
+  if (!r) return { ok: false, error: "not_found" };
+  let txt = "";
+  for (let i = 1; i <= SONG_PARTS; i++) txt += String(r["Solfa " + i] || "");
+  try { return { ok: true, song: JSON.parse(txt), updated: songRow_(r).updated }; }
+  catch (e) { return { ok: false, error: "bad_song" }; }
+}
+function songSave_(m, b) {
+  if (!rights_(m).solfa) return { ok: false, error: "forbidden" };
+  const song = b.song;
+  if (!song || !Array.isArray(song.measures) || !String(song.title || "").trim()) return { ok: false, error: "missing_fields" };
+  const txt = JSON.stringify(song);
+  if (txt.length > SONG_CHUNK * SONG_PARTS) return { ok: false, error: "too_big" };
+  const parts = [];
+  for (let i = 0; i < SONG_PARTS; i++) parts.push(txt.slice(i * SONG_CHUNK, (i + 1) * SONG_CHUNK));
+  const now = new Date();
+  const sh = sheet_("songs");
+  const data = sh.getDataRange().getValues();
+  let id = String(b.id || "").trim(), at = -1;
+  if (id) at = data.findIndex((r, i) => i > 0 && String(r[0]) === id);
+  if (at < 0) { id = "HS-" + Utilities.getUuid().replace(/-/g, "").slice(0, 8).toUpperCase(); }
+  const row = [id, String(song.title).trim().slice(0, 200), String(song.author || "").slice(0, 120), String(song.key || ""),
+    String(song.ts || ""), song.measures.length, now, String(m["ID"])].concat(parts);
+  // text format so Sheets never turns the solfa into numbers or dates
+  if (at > 0) sh.getRange(at + 1, 1, 1, row.length).setNumberFormat("@").setValues([row]);
+  else sh.getRange(sh.getLastRow() + 1, 1, 1, row.length).setNumberFormat("@").setValues([row]);
+  sh.getRange(at > 0 ? at + 1 : sh.getLastRow(), 7).setNumberFormat("yyyy-mm-dd hh:mm").setValue(now);
+  return { ok: true, id, updated: now.getTime() };
+}
+function songDelete_(m, b) {
+  if (!rights_(m).solfa) return { ok: false, error: "forbidden" };
+  const sh = sheet_("songs");
+  const data = sh.getDataRange().getValues();
+  for (let i = data.length - 1; i >= 1; i--) if (String(data[i][0]) === String(b.id || "")) { sh.deleteRow(i + 1); return { ok: true }; }
+  return { ok: false, error: "not_found" };
 }
 
 /* ==========================================================================

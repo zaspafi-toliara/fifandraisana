@@ -302,3 +302,11 @@ Welcome SMS for new members now reads: "Tongasoa atao amin'ny fikambanana ZA SPa
   **Fandraisana**). Deleting only marks **Voafafa = Eny**: the row stays in the Sheet as history.
 - The tab can be cleaned from time to time (delete old rows), it does not break anything.
 - Themes (Hafa → Endrika sy loko) are saved on each phone only; nothing in the Sheet.
+
+### 5.20 Fianarana Solfa (songs shared by the Vaomiera Hira sy mozika)
+
+- Paste the new `Code.gs` → **New version**, run **setup** once: it creates the tab **Hira solfa**
+  (one row per song: title, author, key, time, measures, date, who, and the song itself in *Solfa 1–4*).
+- Songs are added from the app (✍️ Fanoratana → 📢 Zarao ao amin'ny Hira). Do not edit the *Solfa* columns by hand.
+- Deleting a row removes the song for everyone (phones drop it at their next connection).
+- Who can write and share: right `solfa` = Vaomiera **Hira sy mozika**, Birao, Mpandrindra.

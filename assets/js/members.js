@@ -174,6 +174,7 @@
     return [
       { id: "me", ico: "👤", tint: "navy", key: "m.tab_me", drawer: true },
       can.broadcast && { id: "notify", ico: "📢", tint: "gold", key: "n.title" },
+      { href: "solfa/", ico: "🎵", tint: "green", key: "m.solfa" },
       { id: "goals", ico: "🎯", tint: "navy", key: "m.goals_title" },
       { id: "ranking", ico: "🏆", tint: "gold", key: "m.tab_ranking" },
       m.is_office && { id: "feesall", ico: "📋", tint: "green", key: "m.tab_fees_all" },
@@ -390,7 +391,11 @@
     busy = true; message = ""; render();
     try {
       const r = await api("login", { identifier, pin, keep: true });
-      if (r.ok) { token = r.token; saveToken(token); await loadMe(); }
+      if (r.ok) {
+        token = r.token; saveToken(token); await loadMe();
+        // came from Fianarana Solfa: go back there once logged in
+        if (data && /(?:\?|&)next=solfa\b/.test(location.search)) { location.href = "solfa/"; return; }
+      }
       else if (r.error === "server" || !["locked", "unknown_id", "inactive", "bad_credentials", "missing_fields"].includes(r.error)) { message = "m.server_error"; serverDetail = r.detail || r.error || ""; }
       else message = { locked: "m.locked", unknown_id: "m.login_unknown", inactive: "m.login_inactive", bad_credentials: "m.login_bad_pin" }[r.error] || "m.login_error";
     } catch (e) { message = "m.error"; }
@@ -549,6 +554,7 @@
           ${can.tx || can.fees || can.confirm || can.materials || can.attendance || can.cards
             ? `<a class="btn btn--gold btn--small mt-s" href="fampidirana.html">${t("nav.entry")} →</a>` : ""}
           ${can.letters ? `<a class="btn btn--outline-light btn--small mt-s" href="taratasy.html">✉ ${t("l.title")}</a>` : ""}
+          <a class="btn btn--outline-light btn--small mt-s" href="solfa/">🎵 ${t("m.solfa")}</a>
         </div>
         <button class="dash-avatar" data-open-drawer aria-label="${t("m.tab_me")}">
           ${avatarHTML("dash-avatar__img")}

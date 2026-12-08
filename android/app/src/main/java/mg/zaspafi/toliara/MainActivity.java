@@ -97,18 +97,26 @@ public class MainActivity extends Activity {
                 return true;
             }
 
-            // camera for the QR scanner (entry app)
+            // camera (QR scanner of the entry app) and microphone (Fianarana Solfa)
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
-                        if (Build.VERSION.SDK_INT >= 23
-                                && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                            pendingPermission = request;
-                            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
-                        } else {
+                        java.util.List<String> need = new java.util.ArrayList<>();
+                        for (String r : request.getResources()) {
+                            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) need.add(Manifest.permission.CAMERA);
+                            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) need.add(Manifest.permission.RECORD_AUDIO);
+                        }
+                        java.util.List<String> missing = new java.util.ArrayList<>();
+                        if (Build.VERSION.SDK_INT >= 23) {
+                            for (String p : need) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) missing.add(p);
+                        }
+                        if (missing.isEmpty()) {
                             request.grant(request.getResources());
+                        } else {
+                            pendingPermission = request;
+                            requestPermissions(missing.toArray(new String[0]), REQ_CAMERA);
                         }
                     }
                 });
@@ -206,7 +214,9 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         if (requestCode == REQ_CAMERA && pendingPermission != null) {
-            if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            boolean all = results.length > 0;
+            for (int r : results) if (r != PackageManager.PERMISSION_GRANTED) all = false;
+            if (all) {
                 pendingPermission.grant(pendingPermission.getResources());
             } else {
                 pendingPermission.deny();

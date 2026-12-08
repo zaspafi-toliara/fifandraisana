@@ -6,6 +6,10 @@
     <!-- camera: QR scanner of the entry app and member photos -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- microphone: Fianarana Solfa (sing and check the notes, Hirao) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- notifications (Android 13+ asks the member once) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
