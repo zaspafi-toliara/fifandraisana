@@ -111,11 +111,147 @@
   }
 
   /* ---------- phone back button: close the panel / form first ---------- */
-  function pushNav(state) { try { history.pushState(Object.assign({ za: true }, state), ""); } catch (e) { /* ignore */ } }
-  window.addEventListener("popstate", () => {
+  function pushNav(state) { try { history.pushState(Object.assign({ za: true, tab }, state), ""); } catch (e) { /* ignore */ } }
+  window.addEventListener("popstate", e => {
     if (drawer) { drawer = false; infoEdit = false; infoMsg = ""; render(); return; }
-    if (form) { form = null; render(); }
+    if (form) { form = null; render(); return; }
+    const st = e.state || {};
+    const next = st.za && st.tab ? st.tab : "home";
+    if (next !== tab) { tab = next; saveTab(); render(); window.scrollTo(0, 0); }
   });
+
+  /* ---------- app-style menu: one screen at a time ----------
+     Bottom bar: Fandraisana · Vola · Tanjona · Vaomiera · Hafa.
+     "Hafa" lists the other screens (SMS, rankings, board lists, my account…). */
+  const TAB_KEY = "za_members_tab";
+  let tab = (() => { try { return sessionStorage.getItem(TAB_KEY) || "home"; } catch (e) { return "home"; } })();
+  function saveTab() { try { sessionStorage.setItem(TAB_KEY, tab); } catch (e) { /* ignore */ } }
+  function goTab(next) {
+    if (!next || next === tab) { window.scrollTo(0, 0); return; }
+    tab = next; saveTab(); pushNav({}); render(); window.scrollTo(0, 0);
+  }
+  const ICONS = {
+    home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    finance: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/>',
+    goals: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
+    comm: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.9.2 5 2.2 5 5.4"/>',
+    more: '<path d="M4 7h16M4 12h16M4 17h16"/>'
+  };
+  const svg = k => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
+  // screens reachable from "Hafa" (shown only to those who may see them)
+  function moreItems() {
+    const m = data.member, can = m.can || {};
+    const staff = can.tx || can.fees || can.confirm || can.materials || can.attendance || can.cards;
+    return [
+      { id: "me", ico: "👤", tint: "navy", key: "m.tab_me", drawer: true },
+      can.broadcast && { id: "notify", ico: "📢", tint: "gold", key: "n.title" },
+      { id: "ranking", ico: "🏆", tint: "gold", key: "m.tab_ranking" },
+      m.is_office && { id: "feesall", ico: "📋", tint: "green", key: "m.tab_fees_all" },
+      m.is_office && { id: "attall", ico: "🕒", tint: "navy", key: "e.attendance" },
+      staff && { href: "fampidirana.html", ico: "📲", tint: "green", key: "nav.entry" },
+      can.letters && { href: "taratasy.html", ico: "✉", tint: "red", key: "l.title" },
+      !IN_APP && (window.SITE_CONFIG || {}).ANDROID_APK && !/iPhone|iPad|iPod/.test(navigator.userAgent) && { href: (window.SITE_CONFIG || {}).ANDROID_APK, ico: "📱", tint: "green", key: "m.app_dl" },
+      { id: "logout", ico: "⎋", tint: "red", key: "m.logout" }
+    ].filter(Boolean);
+  }
+  function moreHTML() {
+    const { t, esc } = Z();
+    const m = data.member;
+    return `
+      <button class="more-me" data-open-drawer>
+        ${avatarHTML("more-me__img")}
+        <span class="more-me__txt"><strong>${esc(m.name)}</strong><span>${esc(m.id)}${m.commission ? " · " + esc(m.commission) : ""}${m.office_role ? " · " + esc(m.office_role) : ""}</span></span>
+        <span class="more-chev">›</span>
+      </button>
+      <ul class="more-list">
+        ${moreItems().filter(x => x.id !== "me").map(x => {
+          const inner = `<span class="more-ico more-ico--${x.tint}">${x.ico}</span><span class="more-lbl">${t(x.key)}</span><span class="more-chev">›</span>`;
+          if (x.href) return `<li><a class="more-item" href="${x.href}">${inner}</a></li>`;
+          if (x.id === "logout") return `<li><button class="more-item" id="logout">${inner}</button></li>`;
+          return `<li><button class="more-item" data-tab="${x.id}">${inner}</button></li>`;
+        }).join("")}
+      </ul>`;
+  }
+  function tabBarHTML() {
+    const { t } = Z();
+    const inMore = ["more", "notify", "ranking", "feesall", "attall"].indexOf(tab) >= 0;
+    const items = [["home", "m.nav_home"], ["finance", "m.nav_money"], ["goals", "m.nav_goals"], ["comm", "m.nav_comm"], ["more", "m.nav_more"]];
+    return `<nav class="tabbar" aria-label="Menu">${items.map(([id, k]) => {
+      const on = id === tab || (id === "more" && inMore);
+      return `<button class="tabbar__btn ${on ? "is-on" : ""}" data-tab="${id}"${on ? ' aria-current="page"' : ""}>${svg(id)}<span>${t(k)}</span></button>`;
+    }).join("")}</nav>`;
+  }
+  function screenHTML() {
+    const { t } = Z();
+    const m = data.member, can = m.can || {};
+    const back = `<button class="screen-back" data-tab="more">‹ ${t("m.nav_more")}</button>`;
+    switch (tab) {
+      case "finance": return `<section class="m-sec">${secHead("💰", "m.tab_finance")}${financeHTML()}</section>`;
+      case "goals": return `<section class="m-sec">${secHead("🎯", "m.goals_title")}<p class="muted">${t("m.goals_intro")}</p>${goalFormBlock()}${goalsHTML()}</section>`;
+      case "comm": return `<section class="m-sec" id="m-comm">${secHead("🤝", "about.commissions_title")}<p class="muted">${t("m.vaomiera_intro")}</p>${commHTML()}</section>`;
+      case "more": return `<section class="m-sec">${secHead("☰", "m.nav_more")}${moreHTML()}</section>`;
+      case "notify": if (can.broadcast) return `${back}<section class="m-sec">${secHead("📢", "n.title")}${notifyHTML()}</section>`; break;
+      case "ranking": return `${back}<section class="m-sec">${secHead("🏆", "m.tab_ranking")}${rankingHTML()}</section>`;
+      case "feesall": if (m.is_office) return `${back}<section class="m-sec">${feesAllHTML()}</section>`; break;
+      case "attall": if (m.is_office) return `${back}<section class="m-sec">${attendanceAllHTML()}</section>`; break;
+    }
+    tab = "home";
+    return `${heroHTML()}${tilesHTML()}${homeGoalsHTML()}${homeTasksHTML()}`;
+  }
+
+  /* ---------- Fandraisana: unfinished goals, my tasks, my commission's tasks ---------- */
+  const HOME_MAX = 5;
+  function homeGoalsHTML() {
+    const { t, esc } = Z();
+    const open = (data.goals || []).filter(g => !(g.steps.length && g.steps.every(x => x.status === "done")));
+    if (!open.length) return "";
+    return `
+      <section class="home-sec">
+        <div class="home-sec__head"><h3>🎯 ${t("m.home_goals")}</h3><button class="link-btn" data-tab="goals">${t("m.home_see_all")} ›</button></div>
+        <div class="home-goals">${open.slice(0, HOME_MAX).map(g => {
+          const total = g.steps.length, done = g.steps.filter(x => x.status === "done").length;
+          const pct = total ? Math.round(done / total * 100) : 0;
+          const next = g.steps.find(x => x.status !== "done");
+          return `<button class="home-goal" data-open-goal="${esc(g.id)}">
+            <span class="home-goal__top"><strong>${esc(g.title)}</strong><span class="muted small">${done}/${total}</span></span>
+            <span class="progress"><span class="progress__bar" style="width:${pct}%"></span></span>
+            ${next ? `<span class="muted small">${t("m.home_next")}: ${esc(next.title)}</span>` : ""}
+          </button>`;
+        }).join("")}</div>
+      </section>`;
+  }
+  function homeTasksHTML() {
+    const { t, esc } = Z();
+    const m = data.member, tasks = data.tasks || [];
+    const notDone = x => x.status !== "done";
+    const byDue = (a, b) => ((a.due || "9") < (b.due || "9") ? -1 : 1);
+    // tasks given to me personally (by ID, or by name in test mode)
+    const personal = x => String(x.assignee || "").toUpperCase() === String(m.id).toUpperCase() || (!x.assignee && x.mine && x.assignee_label === m.name);
+    const mine = tasks.filter(x => notDone(x) && personal(x)).sort(byDue);
+    const ids = new Set(mine.map(x => x.id));
+    const commTasks = m.commission ? tasks.filter(x => notDone(x) && x.commission === m.commission && !ids.has(x.id)).sort(byDue) : [];
+    const block = (title, list, emptyKey, jump) => `
+      <section class="home-sec">
+        <div class="home-sec__head"><h3>${title}</h3>${list.length > HOME_MAX ? `<button class="link-btn" data-comm-jump="${esc(jump)}">${t("m.home_see_all")} (${list.length}) ›</button>` : ""}</div>
+        ${list.length ? `<ul class="home-steps">${list.slice(0, HOME_MAX).map(homeStepHTML).join("")}</ul>` : `<p class="muted small">${t(emptyKey)}</p>`}
+      </section>`;
+    return block("👤 " + t("m.home_mytasks"), mine, "m.home_no_mytasks", "mine") +
+      (m.commission ? block(`${COMM_ICON[m.commission] || "🤝"} ${t("m.home_commtasks", { name: esc(m.commission) })}`, commTasks, "m.home_no_commtasks", m.commission) : "");
+  }
+  // short version of a task for the home screen: title, status, due date, "done" button
+  function homeStepHTML(x) {
+    const { t, esc, fmtDate } = Z();
+    const late = x.due && x.due < new Date().toISOString().slice(0, 10);
+    return `<li class="home-step">
+      <span class="home-step__dot home-step__dot--${esc(x.status)}"></span>
+      <span class="home-step__main">
+        <strong>${esc(x.title)}</strong>
+        <span class="muted small">${esc(x.assignee_label || "")}${x.due ? ` · <span class="${late ? "is-late" : ""}">${t("m.task_due")}: ${fmtDate(x.due)}</span>` : ""}</span>
+        ${x.can_edit ? `<span class="home-step__act">${doneButton(x)}</span>` : ""}
+      </span>
+      <span class="badge badge--${esc(x.status)}">${t("goals." + x.status)}</span>
+    </li>`;
+  }
   function openDrawer() { drawer = true; pushNav({ drawer: true }); render(); }
   function closeDrawer() { if (drawer) history.back(); }
   function openForm(kind) { form = kind; notice = ""; pushNav({ form: kind }); render(); }
@@ -143,6 +279,7 @@
   function logout(msg) {
     if (token && msg === undefined) api("logout").catch(() => {});
     token = null; data = null; fullFinance = null; saveToken(null); drawer = false; form = null;
+    tab = "home"; saveTab();
     message = msg || ""; render();
   }
   async function markDone(id) {
@@ -197,29 +334,18 @@
     const root = document.getElementById("members-app");
     if (!root || !Z()) return;
     if (!token || !data) {
+      document.body.classList.remove("has-tabbar");
       root.innerHTML = loginHTML();
       const f = root.querySelector("form");
       f.addEventListener("submit", e => { e.preventDefault(); login(f.identifier.value, f.pin.value); });
       return;
     }
     const { t } = Z();
-    const sections = [["m-finance", "m.tab_finance"], ["m-goals", "m.goals_title"], ["m-comm", "about.commissions_title"], ["m-ranking", "m.tab_ranking"]];
-    const canBc = (data.member.can || {}).broadcast;
-    if (canBc) sections.unshift(["m-notify", "n.title"]);
-    if (data.member.is_office) sections.push(["m-feesall", "m.tab_fees_all"], ["m-attall", "e.attendance"]);
+    document.body.classList.add("has-tabbar");
     root.innerHTML = `
       ${data.sample ? `<p class="demo-note">${t("m.demo_hint")}</p>` : ""}
-      ${heroHTML()}
-      ${tilesHTML()}
-      <nav class="m-nav">${sections.map(([id, k]) => `<a href="#${id}">${t(k)}</a>`).join("")}</nav>
-      ${canBc ? `<section id="m-notify" class="m-sec">${secHead("📢", "n.title")}${notifyHTML()}</section>` : ""}
-      <section id="m-finance" class="m-sec">${secHead("💰", "m.tab_finance")}${financeHTML()}</section>
-      <section id="m-goals" class="m-sec">${secHead("🎯", "m.goals_title")}<p class="muted">${t("m.goals_intro")}</p>${goalFormBlock()}${goalsHTML()}</section>
-      <section id="m-comm" class="m-sec">${secHead("🤝", "about.commissions_title")}<p class="muted">${t("m.vaomiera_intro")}</p>${commHTML()}</section>
-      <section id="m-ranking" class="m-sec">${secHead("🏆", "m.tab_ranking")}${rankingHTML()}</section>
-      ${data.member.is_office ? `
-        <section id="m-feesall" class="m-sec">${feesAllHTML()}</section>
-        <section id="m-attall" class="m-sec">${attendanceAllHTML()}</section>` : ""}
+      ${screenHTML()}
+      ${tabBarHTML()}
       <div class="drawer-backdrop ${drawer ? "is-open" : ""}" data-close-drawer></div>
       <aside class="drawer ${drawer ? "is-open" : ""}" aria-hidden="${!drawer}">
         <div class="drawer__head"><strong>${t("m.tab_me")}</strong><button class="drawer__close" data-close-drawer aria-label="${t("m.close")}">✕</button></div>
@@ -269,9 +395,9 @@
     const open = (data.tasks || []).filter(x => x.mine && x.status !== "done").length;
     return `
       <div class="tiles">
-        <a class="tile tile--navy" href="#m-finance"><span class="tile__label">${t("m.fin_balance")}</span><strong>${money(data.finance.balance)}</strong></a>
+        <a class="tile tile--navy" href="#" data-tab="finance"><span class="tile__label">${t("m.fin_balance")}</span><strong>${money(data.finance.balance)}</strong></a>
         <button class="tile" data-open-drawer><span class="tile__label">${t("m.tile_fees")}</span><strong>${paid}/${due || f.months.length}</strong><span class="tile__sub">${Z().esc(f.year)}</span></button>
-        <a class="tile" href="#m-comm" data-comm-jump="mine"><span class="tile__label">${t("m.tile_tasks")}</span><strong>${open}</strong></a>
+        <a class="tile" href="#" data-comm-jump="mine"><span class="tile__label">${t("m.tile_tasks")}</span><strong>${open}</strong></a>
         <button class="tile" data-open-drawer><span class="tile__label">${t("m.att_mine")}</span><strong>${a.meetings ? a.present + "/" + a.meetings : "–"}</strong>
           ${a.meetings ? `<span class="tile__sub">${t("m.att_late")}: ${a.late}</span>` : ""}</button>
       </div>`;
@@ -295,7 +421,17 @@
         </form>
         <p class="hint">${t("m.forgot")}</p>
         ${demo ? `<p class="demo-note">${t("m.demo_hint")}</p>` : ""}
+        ${appLinkHTML()}
       </div>`;
+  }
+  // "Download the Android app" (not shown inside the app itself, nor on iPhone)
+  const IN_APP = /ZASPaFiApp/.test(navigator.userAgent);
+  function appLinkHTML() {
+    const url = (window.SITE_CONFIG || {}).ANDROID_APK;
+    if (!url || IN_APP || /iPhone|iPad|iPod/.test(navigator.userAgent)) return "";
+    const { t, esc } = Z();
+    return `<a class="app-dl" href="${esc(url)}" rel="noopener">
+      <span class="app-dl__ico">📱</span><span><strong>${t("m.app_dl")}</strong><span class="muted small">${t("m.app_dl_hint")}</span></span></a>`;
   }
 
   /* ---------- profile panel ---------- */
@@ -821,7 +957,9 @@
     on("[data-more]", "click", e => { const k = e.currentTarget.dataset.more; expanded.has(k) ? expanded.delete(k) : expanded.add(k); render(); });
     on("[data-comm]", "click", e => { comm = e.currentTarget.dataset.comm; showTasks = false; if (form === "task") closeForm(); notice = ""; render(); });
     on("[data-toggle-tasks]", "click", () => { showTasks = !showTasks; render(); });
-    on("[data-comm-jump]", "click", e => { comm = e.currentTarget.dataset.commJump; showTasks = true; render(); setTimeout(() => { const s = document.getElementById("m-comm"); if (s) s.scrollIntoView(); }, 0); });
+    on("[data-comm-jump]", "click", e => { e.preventDefault(); comm = e.currentTarget.dataset.commJump; showTasks = true; goTab("comm"); render(); });
+    on("[data-tab]", "click", e => { e.preventDefault(); goTab(e.currentTarget.dataset.tab); });
+    on("[data-open-goal]", "click", e => { openGoals.add(e.currentTarget.dataset.openGoal); goTab("goals"); });
     on("[data-form]", "click", e => openForm(e.currentTarget.dataset.form));
     on("[data-cancel-form]", "click", closeForm);
     on("[data-notify-task]", "click", e => notifyTask(e.currentTarget.dataset.notifyTask));

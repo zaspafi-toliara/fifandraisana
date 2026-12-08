@@ -36,6 +36,10 @@ window.SITE_CONFIG = {
     rules:    "docs/fitsipika-anatiny.pdf"
   },
 
+  // Android app for members (built by GitHub Actions, see android/README.md).
+  // Leave empty to hide the download button.
+  ANDROID_APK: "https://github.com/zaspafi-toliara/fifandraisana/releases/download/android-app/ZA-SPaFi-Toliara.apk",
+
   // Number of donations shown before "See the full list"
   DONATIONS_PREVIEW: 10
 };

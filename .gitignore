@@ -3,3 +3,10 @@
 .RData
 .Ruserdata
 originals/
+# Android app: signing key and secrets stay on this computer only
+android/release.jks
+android/SIGNING-SECRETS.txt
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties

@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The build number from GitHub Actions becomes the version, so each new APK
+// installs over the previous one.
+def vc = (System.getenv("VERSION_CODE") ?: "1").toInteger()
+
+android {
+    namespace 'mg.zaspafi.toliara'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "mg.zaspafi.toliara"
+        minSdk 21          // Android 5.0 and newer
+        targetSdk 34
+        versionCode vc
+        versionName "1." + vc
+    }
+
+    signingConfigs {
+        release {
+            storeFile file("../release.jks")
+            storePassword System.getenv("KS_PASS")
+            keyAlias "zaspafi"
+            keyPassword System.getenv("KS_PASS")
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
