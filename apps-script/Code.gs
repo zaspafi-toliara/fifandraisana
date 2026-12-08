@@ -147,7 +147,7 @@ const WALLET_SHEET_PREFIX = "Kitapo - ";
 
 const TZ = "Indian/Antananarivo";
 const SESSION_SECONDS = 6 * 60 * 60;   // 6 hours (members' area)
-const DEVICE_DAYS = 30;                 // "remember this phone" for the entry app (staff only)
+const DEVICE_DAYS = 365;                // stay logged in on this phone (until "Hivoaka"), renewed when used
 const STAFF_RIGHTS = ["Sekretera", "Mpitahiry vola", "Mpandrindra"];
 
 /* ==========================================================================
@@ -402,15 +402,16 @@ function login_(b) {
   if (m["Sata"] === "Tsy mavitrika") return { ok: false, error: "inactive" };
   cache.remove(failKey);
   const token = Utilities.getUuid();
-  if (b.remember) {
-    // long session for the entry app, only for people allowed to enter data
-    if (!canAny_(m)) return { ok: false, error: "not_staff" };
+  if (b.remember && !canAny_(m)) return { ok: false, error: "not_staff" };     // entry app: staff only
+  if (b.remember || b.keep) {
+    // long session: the phone stays logged in until "Hivoaka" (members' page and entry app)
     PropertiesService.getScriptProperties().setProperty("dev_" + token,
       JSON.stringify({ id: String(m["ID"]).trim(), exp: Date.now() + DEVICE_DAYS * 86400000 }));
+    if (Math.random() < 0.05) cleanSessions_();
   } else {
     cache.put("tok_" + token, String(m["ID"]).trim(), SESSION_SECONDS);
   }
-  return { ok: true, token };
+  return { ok: true, token, staff: canAny_(m) };
 }
 
 /* "za 001", "ZA001", "ZA–001", " ZA-001 " -> "ZA-001" */
@@ -440,19 +441,38 @@ function findMembers_(ident) {
 function findMember_(ident) { return findMembers_(ident)[0]; }
 
 function withMember_(b, fn) {
-  let id = b.token ? CacheService.getScriptCache().get("tok_" + b.token) : null;
+  const cache = CacheService.getScriptCache();
+  let id = b.token ? cache.get("tok_" + b.token) : null;
   if (!id && b.token) {
-    const raw = PropertiesService.getScriptProperties().getProperty("dev_" + b.token);
+    const props = PropertiesService.getScriptProperties();
+    const raw = props.getProperty("dev_" + b.token);
     if (raw) {
       const d = JSON.parse(raw);
-      if (d.exp > Date.now()) id = d.id;
-      else PropertiesService.getScriptProperties().deleteProperty("dev_" + b.token);
+      if (d.exp > Date.now()) {
+        id = d.id;
+        // renew a long session that is used, so an active phone never has to log in again
+        if (d.exp - Date.now() < (DEVICE_DAYS / 2) * 86400000) {
+          d.exp = Date.now() + DEVICE_DAYS * 86400000;
+          props.setProperty("dev_" + b.token, JSON.stringify(d));
+        }
+        cache.put("tok_" + b.token, String(id), SESSION_SECONDS);     // faster next time
+      } else props.deleteProperty("dev_" + b.token);
     }
   }
   if (!id) return { ok: false, error: "session_expired" };
   const m = rows_("members").find(r => String(r["ID"]).trim() === String(id).trim());
-  if (!m) return { ok: false, error: "session_expired" };
+  if (!m || m["Sata"] === "Tsy mavitrika") return { ok: false, error: "session_expired" };
   return fn(m, b);
+}
+
+/* Removes expired long sessions (called now and then at login) */
+function cleanSessions_() {
+  const props = PropertiesService.getScriptProperties();
+  const all = props.getProperties();
+  Object.keys(all).forEach(k => {
+    if (k.indexOf("dev_") !== 0) return;
+    try { if (JSON.parse(all[k]).exp < Date.now()) props.deleteProperty(k); } catch (e) { props.deleteProperty(k); }
+  });
 }
 
 function logout_(token) {

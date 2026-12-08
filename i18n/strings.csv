@@ -578,3 +578,11 @@ m.theme_classic,Classic (blue and gold),Klasika (manga sy volamena),Classique (b
 m.theme_dark,Night (dark),Alina (maizina),Nuit (sombre),Members' messages / themes
 m.theme_green,Forest (green),Ala (maitso),Forêt (vert),Members' messages / themes
 m.theme_rose,Flower (purple),Voninkazo (volomparasy),Fleur (violet),Members' messages / themes
+m.offline_data,No internet: data saved on {date}.,Tsy misy aterineto: angona tamin'ny {date}.,Pas d'internet : données du {date}.,Members' page offline
+m.offline_first,No internet. Connect once to load your page.,Tsy misy aterineto. Mila aterineto indray mandeha hakana ny pejinao.,Pas d'internet. Connectez-vous une fois pour charger votre page.,Members' page offline
+m.retry,Try again,Andramo indray,Réessayer,Members' page offline
+m.feesall_chart_hint,"Share of members who paid, month by month.",Isan-jaton'ny mpikambana nandoa isam-bolana.,"Part des membres ayant payé, mois par mois.",All fees (Birao)
+m.feesall_search,Search an ID or a name,Hitady ID na anarana,Chercher un ID ou un nom,All fees (Birao)
+m.feesall_unpaid_only,Only those with unpaid months,Ireo mbola misy tsy voaloa ihany,Seulement ceux avec des mois impayés,All fees (Birao)
+m.feesall_count,{n} members,Mpikambana {n},{n} membres,All fees (Birao)
+m.feesall_tap_hint,Tap an ID to see the name. Red number = unpaid months.,Tsindrio ny ID hahitana ny anarana. Isa mena = volana tsy voaloa.,Touchez un ID pour voir le nom. Chiffre rouge = mois impayés.,All fees (Birao)

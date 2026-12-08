@@ -937,3 +937,32 @@ html[data-theme="dark"] .verse-card { background: linear-gradient(180deg, #1b243
 html[data-theme="dark"] .card, html[data-theme="dark"] .goal, html[data-theme="dark"] .pillar, html[data-theme="dark"] .office__item, html[data-theme="dark"] .verse-card { border-color: var(--line); }
 html[data-theme="dark"] .mm, html[data-theme="dark"] .add-form { background: #1f2332; }
 html[data-theme="dark"] .note-box { background: #3a3220; color: #f3dfa6; }
+
+/* all members' fees (Birao): chart + compact grid */
+.fchart { display: flex; gap: 6px; align-items: flex-end; overflow-x: auto; padding: 6px 2px 2px; }
+.fchart__col { flex: 1 0 30px; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 30px; }
+.fchart__bar { width: 100%; max-width: 34px; height: 120px; border-radius: 8px; background: var(--line); display: flex; flex-direction: column-reverse; overflow: hidden; }
+.fchart__bar.is-future { opacity: .45; }
+.fchart__seg { display: block; width: 100%; }
+.fchart__seg--on_time { background: var(--green); }
+.fchart__seg--late { background: var(--gold); }
+.fchart__seg--unpaid { background: var(--red); }
+.fchart__pct { font-size: .72rem; font-weight: 700; color: var(--ink); min-height: 1em; }
+.fchart__m { font-size: .75rem; font-weight: 700; color: var(--muted); }
+.fchart__n { font-size: .68rem; color: var(--muted); }
+.fgrid-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 6px; }
+.fgrid-tools input[type=search] { flex: 1 1 200px; }
+.fgrid-only { display: flex; align-items: center; gap: 6px; font-size: .9rem; font-weight: 600; }
+.fgrid-wrap { max-height: 70vh; overflow: auto; }
+.fgrid { border-collapse: separate; border-spacing: 3px; font-size: .8rem; }
+.fgrid th, .fgrid td { padding: 0; border: 0; text-align: center; }
+.fgrid thead th { position: sticky; top: 0; background: var(--paper); color: var(--muted); font-weight: 700; z-index: 1; }
+.fgrid__id { position: sticky; left: 0; background: var(--paper); text-align: left !important; padding-right: 6px !important; white-space: nowrap; font-weight: 700; color: var(--navy-dark); cursor: pointer; z-index: 1; }
+.fgrid__id.is-shown::after { content: " · " attr(data-name); font-weight: 400; color: var(--muted); }
+.fgrid__bad { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: var(--red); color: #fff; font-size: .65rem; }
+.fcell { display: block; width: 18px; height: 18px; border-radius: 5px; margin: auto; }
+.fcell--on_time { background: var(--green); }
+.fcell--late { background: var(--gold); }
+.fcell--unpaid { background: var(--red); }
+.fcell--future { background: var(--line); }
+.fcell--na { background: transparent; border: 1px dashed var(--line); }

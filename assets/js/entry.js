@@ -16,7 +16,11 @@
     del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } }
   };
 
-  let token = store.get(K.token, null);
+  // one login for the whole site: the members' page (key "za_token") and this app share it
+  const SHARED = "za_token";
+  function sharedToken() { try { return localStorage.getItem(SHARED); } catch (e) { return null; } }
+  let token = store.get(K.token, null) || sharedToken();
+  if (token) store.set(K.token, token);
   let lists = store.get(K.lists, null);
   let queue = store.get(K.queue, []);
   let failed = store.get(K.failed, []);
@@ -58,7 +62,8 @@
   async function refreshLists() {
     const r = await api("staff_lists");
     if (r.ok) { r.fetched = new Date().toISOString(); lists = r; store.set(K.lists, lists); reapplyQueue(); }
-    else if (r.error === "session_expired" || r.error === "forbidden") logout();
+    else if (r.error === "session_expired") logout("m.session_expired");
+    else if (r.error === "forbidden") notStaff();
     return r.ok;
   }
 
@@ -128,16 +133,26 @@
         render(); return;
       }
       token = r.token; store.set(K.token, token);
+      try { localStorage.setItem(SHARED, token); } catch (e) { /* ignore */ }
       await refreshLists();
       view = { name: "home" }; history.replaceState({ za: 1, view }, "");
     } catch (e) { loginMsg = "m.error"; }
     render();
   }
+  // "Hivoaka" here logs out the whole phone (members' page too); unsent entries stay in the queue
   function logout(msg) {
     if (token && msg === undefined) api("logout").catch(() => {});
     token = null; lists = null; store.del(K.token); store.del(K.lists);
+    try { localStorage.removeItem(SHARED); localStorage.removeItem("za_me"); } catch (e) { /* ignore */ }
     loginMsg = msg || ""; render();
   }
+  // logged in as a member without the right to enter data: leave only this app
+  function notStaff() {
+    token = null; lists = null; store.del(K.token); store.del(K.lists);
+    loginMsg = "e.not_staff"; noAuto = true; render();
+  }
+  let noAuto = false;          // do not reuse the members' login again after "not staff"
+  let autoLoading = false, autoTried = false;
 
   /* ---------- navigation with the phone "back" button ----------
      Each screen is an entry in the browser history, so "back" returns to
@@ -224,6 +239,20 @@
   function render() {
     const root = document.getElementById("entry-app");
     if (!root || !Z()) return;
+    if (!token && !noAuto && sharedToken()) { token = sharedToken(); store.set(K.token, token); }
+    if (token && !lists) {
+      // already logged in on the members' page: no second login, just get the lists
+      if (navigator.onLine && !autoLoading && !autoTried) {
+        autoLoading = true; autoTried = true;
+        refreshLists().catch(() => {}).then(() => { autoLoading = false; render(); });
+      }
+      const waiting = autoLoading;
+      root.innerHTML = `<div class="card center"><p class="muted">${waiting ? Z().t("common.loading") : "📴 " + Z().t("m.offline_first")}</p>
+        ${waiting ? "" : `<button class="btn btn--navy" id="e-retry">${Z().t("m.retry")}</button>`}</div>`;
+      const rb = root.querySelector("#e-retry");
+      if (rb) rb.addEventListener("click", () => { autoTried = false; render(); });
+      return;
+    }
     if (!token || !lists) { root.innerHTML = loginHTML(); bindLogin(root); return; }
     let body = "";
     if (view.name === "home") body = homeHTML();

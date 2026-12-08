@@ -34,8 +34,28 @@
   let bcMsg = "";
   const sentTasks = {};       // task id -> "sending" | number of SMS | "error"
 
-  function readToken() { try { return sessionStorage.getItem(TOKEN_KEY); } catch (e) { return null; } }
-  function saveToken(t) { try { t ? sessionStorage.setItem(TOKEN_KEY, t) : sessionStorage.removeItem(TOKEN_KEY); } catch (e) { /* ignore */ } }
+  /* The phone stays logged in until "Hivoaka" (closing the app or changing page does not log out).
+     The same login is shared with the entry app (fampidirana.html). */
+  const ENTRY_TOKEN = "za_dev_token";       // key used by entry.js (JSON string)
+  const ME_KEY = "za_me";                   // last dashboard data, to open at once (even offline)
+  function readToken() {
+    try {
+      return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY)
+        || JSON.parse(localStorage.getItem(ENTRY_TOKEN) || "null");
+    } catch (e) { return null; }
+  }
+  function saveToken(t) {
+    try {
+      if (t) { localStorage.setItem(TOKEN_KEY, t); localStorage.setItem(ENTRY_TOKEN, JSON.stringify(t)); }
+      else { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(ENTRY_TOKEN); localStorage.removeItem(ME_KEY); localStorage.removeItem("za_lists"); }
+      sessionStorage.removeItem(TOKEN_KEY);
+    } catch (e) { /* ignore */ }
+  }
+  function saveMe() {
+    if (!data || data.sample) return;
+    try { localStorage.setItem(ME_KEY, JSON.stringify(Object.assign({}, data, { _saved: new Date().toISOString(), _stale: undefined }))); } catch (e) { /* storage full */ }
+  }
+  function readMe() { try { return JSON.parse(localStorage.getItem(ME_KEY) || "null"); } catch (e) { return null; } }
   const Z = () => window.ZA;
 
   /* ---------- API (or test mode) ---------- */
@@ -227,7 +247,7 @@
     const d = String(iso || "");
     return fmtDate(d.slice(0, 10)) + (d.length > 10 ? " · " + d.slice(11, 16) : "");
   }
-  function applyInbox(r) { if (r && r.ok && r.messages) { data.messages = r.messages; data.unread = r.unread; } }
+  function applyInbox(r) { if (r && r.ok && r.messages) { data.messages = r.messages; data.unread = r.unread; saveMe(); } }
   function markRead(ids, all) {
     let changed = 0;
     msgs().forEach(x => { if (!x.read && (all || ids.indexOf(x.id) >= 0)) { x.read = true; changed++; } });
@@ -287,6 +307,7 @@
     const m = data.member, n = unreadCount();
     return `<div class="m-top">
       <button class="m-top__me" data-open-drawer>${avatarHTML("m-top__img")}<span><strong>${esc(m.name)}</strong><span class="muted small">${esc(m.id)}${m.office_role ? " · " + esc(m.office_role) : ""}</span></span></button>
+      ${data._stale ? `<span class="m-offline" title="${t("m.offline_data", { date: esc(String(data._saved || "").slice(0, 16).replace("T", " ")) })}">📴</span>` : ""}
       <button class="m-bell" data-tab="inbox" aria-label="${t("m.inbox_title")}">${svg("bell")}${n ? `<i class="m-bell__badge">${n > 99 ? "99+" : n}</i>` : ""}</button>
     </div>`;
   }
@@ -368,7 +389,7 @@
     lastIdent = identifier;
     busy = true; message = ""; render();
     try {
-      const r = await api("login", { identifier, pin });
+      const r = await api("login", { identifier, pin, keep: true });
       if (r.ok) { token = r.token; saveToken(token); await loadMe(); }
       else if (r.error === "server" || !["locked", "unknown_id", "inactive", "bad_credentials", "missing_fields"].includes(r.error)) { message = "m.server_error"; serverDetail = r.detail || r.error || ""; }
       else message = { locked: "m.locked", unknown_id: "m.login_unknown", inactive: "m.login_inactive", bad_credentials: "m.login_bad_pin" }[r.error] || "m.login_error";
@@ -376,9 +397,19 @@
     busy = false; render();
   }
   async function loadMe() {
-    const r = await api("me");
-    if (!r.ok) { logout(r.error === "session_expired" ? "m.session_expired" : "m.error"); return; }
+    let r;
+    try { r = await api("me"); }
+    catch (e) {                                   // no internet: keep the saved copy
+      if (data) { data._stale = true; return; }
+      throw e;
+    }
+    if (!r.ok) {
+      if (r.error === "session_expired") { logout("m.session_expired"); return; }
+      if (data) { data._stale = true; return; }
+      logout("m.error"); return;
+    }
     data = r; fullFinance = null; lastLoad = Date.now();
+    saveMe();
     registerPush();
     if (!comm) comm = data.member.commission && (data.commissions || []).includes(data.member.commission) ? data.member.commission : "mine";
   }
@@ -461,6 +492,15 @@
   function render() {
     const root = document.getElementById("members-app");
     if (!root || !Z()) return;
+    if (token && !data) {
+      document.body.classList.remove("has-tabbar");
+      if (busy) { root.innerHTML = `<p class="center muted">${Z().t("common.loading")}</p>`; return; }
+      // logged in, but nothing saved on the phone yet and no internet
+      root.innerHTML = `<div class="card login-card center"><p>📴 ${Z().t("m.offline_first")}</p>
+        <button class="btn btn--navy" id="m-retry">${Z().t("m.retry")}</button></div>`;
+      root.querySelector("#m-retry").addEventListener("click", () => { message = ""; window.renderMembersPage(); });
+      return;
+    }
     if (!token || !data) {
       document.body.classList.remove("has-tabbar");
       root.innerHTML = loginHTML();
@@ -473,6 +513,7 @@
     root.innerHTML = `
       ${data.sample ? `<p class="demo-note">${t("m.demo_hint")}</p>` : ""}
       ${topBarHTML()}
+      ${data._stale ? `<p class="m-offline-note">📴 ${t("m.offline_data", { date: Z().esc(String(data._saved || "").slice(0, 16).replace("T", " ")) })}</p>` : ""}
       ${screenHTML()}
       ${tabBarHTML()}
       <div class="drawer-backdrop ${drawer ? "is-open" : ""}" data-close-drawer></div>
@@ -1028,21 +1069,67 @@
     return `<div class="list-actions"><button class="btn btn--outline btn--small" data-more="${key}">${expanded.has(key) ? t("common.show_less") : t("m.see_more", { n: total })}</button></div>`;
   }
 
+  /* All members' fees (Birao): a chart per month, then a compact grid with the IDs only
+     (works with 100+ members). Search and "unpaid only" filter the grid without reloading. */
   function feesAllHTML() {
     const { t, esc } = Z();
-    const all = data.fees_all || [];
-    const list = expanded.has("fees") ? all : all.slice(0, 5);
-    const head = data.fees.months.map(x => `<th class="c">${t("month_short." + Number(x.month.slice(5)))}</th>`).join("");
-    const rows = list.map(r => `<tr><td class="donor"><strong>${esc(r.name)}</strong><div class="muted small">${esc(r.id)}</div></td>
-      ${r.months.map(s => `<td class="c"><i class="dot dot--${s}" title="${t(STATUS_KEY[s])}"></i></td>`).join("")}</tr>`).join("");
+    const all = (data.fees_all || []).slice().sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
+    const months = data.fees.months;
+    const mName = x => t("month_short." + Number(x.month.slice(5)));
+    // chart: share of members on time / late / unpaid for each month
+    const cols = months.map((x, i) => {
+      const c = { on_time: 0, late: 0, unpaid: 0, future: 0, na: 0 };
+      all.forEach(r => { c[r.months[i]] = (c[r.months[i]] || 0) + 1; });
+      const due = c.on_time + c.late + c.unpaid;
+      const pct = k => due ? (c[k] / due * 100) : 0;
+      const paidPct = due ? Math.round((c.on_time + c.late) / due * 100) : null;
+      return `<div class="fchart__col" title="${esc(mName(x))}: ${t("m.fee_on_time")} ${c.on_time} · ${t("m.fee_late")} ${c.late} · ${t("m.fee_unpaid")} ${c.unpaid}">
+        <span class="fchart__pct">${paidPct === null ? "" : paidPct + "%"}</span>
+        <div class="fchart__bar ${due ? "" : "is-future"}">
+          <i class="fchart__seg fchart__seg--unpaid" style="height:${pct("unpaid")}%"></i>
+          <i class="fchart__seg fchart__seg--late" style="height:${pct("late")}%"></i>
+          <i class="fchart__seg fchart__seg--on_time" style="height:${pct("on_time")}%"></i>
+        </div>
+        <span class="fchart__m">${esc(mName(x))}</span>
+        ${due ? `<span class="fchart__n">${c.on_time + c.late}/${due}</span>` : ""}
+      </div>`;
+    }).join("");
+    const head = months.map(x => `<th class="c">${esc(mName(x)).slice(0, 3)}</th>`).join("");
+    const rows = all.map(r => {
+      const unpaid = r.months.filter(s => s === "unpaid").length;
+      return `<tr data-q="${esc((r.id + " " + r.name).toLowerCase())}" data-unpaid="${unpaid}">
+        <th class="fgrid__id" title="${esc(r.name)}">${esc(r.id)}${unpaid ? ` <span class="fgrid__bad">${unpaid}</span>` : ""}</th>
+        ${r.months.map(st => `<td><i class="fcell fcell--${st}" title="${esc(r.name)} · ${t(STATUS_KEY[st])}"></i></td>`).join("")}</tr>`;
+    }).join("");
     return `
       <div class="card">
         <h3>${t("m.feesall_title", { year: esc(data.fees.year) })}</h3>
-        <div class="table-wrap"><table class="fees-table"><thead><tr><th>${t("m.col_member")}</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
-        ${moreButton("fees", all.length)}
+        <p class="muted small">${t("m.feesall_chart_hint")}</p>
+        <div class="fchart">${cols}</div>
         ${legendHTML()}
+      </div>
+      <div class="card mt">
+        <div class="fgrid-tools">
+          <input type="search" id="fees-q" placeholder="${t("m.feesall_search")}" autocomplete="off">
+          <label class="fgrid-only"><input type="checkbox" id="fees-unpaid"> ${t("m.feesall_unpaid_only")}</label>
+        </div>
+        <p class="muted small" id="fees-count">${t("m.feesall_count", { n: all.length })}</p>
+        <div class="table-wrap fgrid-wrap"><table class="fgrid"><thead><tr><th class="fgrid__id">ID</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+        <p class="hint">${t("m.feesall_tap_hint")}</p>
       </div>`;
   }
+  function filterFees(root) {
+    const q = (root.querySelector("#fees-q") || {}).value || "";
+    const only = (root.querySelector("#fees-unpaid") || {}).checked;
+    const words = q.trim().toLowerCase();
+    let n = 0;
+    root.querySelectorAll(".fgrid tbody tr").forEach(tr => {
+      const show = (!words || tr.dataset.q.indexOf(words) >= 0) && (!only || Number(tr.dataset.unpaid) > 0);
+      tr.hidden = !show; if (show) n++;
+    });
+    const c = root.querySelector("#fees-count"); if (c) c.textContent = Z().t("m.feesall_count", { n });
+  }
+
 
   function attendanceAllHTML() {
     const { t, esc } = Z();
@@ -1088,6 +1175,9 @@
     on("[data-toggle-tasks]", "click", () => { showTasks = !showTasks; render(); });
     on("[data-comm-jump]", "click", e => { e.preventDefault(); comm = e.currentTarget.dataset.commJump; showTasks = true; goTab("comm"); render(); });
     on("[data-tab]", "click", e => { e.preventDefault(); goTab(e.currentTarget.dataset.tab); });
+    on("#fees-q", "input", () => filterFees(root));
+    on("#fees-unpaid", "change", () => filterFees(root));
+    on(".fgrid__id[title]", "click", e => { const th = e.currentTarget; if (th.closest("tbody")) { th.classList.toggle("is-shown"); th.dataset.name = th.title; } });
     on("[data-open-goal]", "click", e => { openGoals.add(e.currentTarget.dataset.openGoal); goTab("goals"); });
     on("[data-msg]", "click", e => {
       const id = e.currentTarget.dataset.msg;
@@ -1131,6 +1221,7 @@
     if (want) { tab = want; saveTab(); history.replaceState(history.state, "", location.pathname); }
   } catch (e) { /* ignore */ }
   // back to the page after a while (e.g. from a notification): get the new messages
+  window.addEventListener("online", () => { if (token) loadMe().then(render).catch(() => {}); });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible" || !token || !data || busy || Date.now() - lastLoad < 60000) return;
     loadMe().then(render).catch(() => {});
@@ -1139,10 +1230,20 @@
     if (!window.__swReg && "serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.__swReg = true; navigator.serviceWorker.register("sw.js").catch(() => {});
     }
-    if (token && !data && !busy) {
-      busy = true;
-      try { await loadMe(); } catch (e) { message = "m.error"; token = null; saveToken(null); }
-      busy = false;
+    if (token && !data) {
+      const saved = readMe();
+      if (saved) {
+        data = saved;
+        if (!comm) comm = data.member.commission && (data.commissions || []).includes(data.member.commission) ? data.member.commission : "mine";
+        render();                                         // at once, from the phone
+        loadMe().then(render).catch(() => { if (data) { data._stale = true; render(); } });
+        return;
+      }
+      if (!busy) {
+        busy = true;
+        try { await loadMe(); } catch (e) { message = "m.error"; }   // no internet: keep the login, try again later
+        busy = false;
+      }
     }
     render();
   };
