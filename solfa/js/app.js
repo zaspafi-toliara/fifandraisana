@@ -153,7 +153,7 @@ window.SF = window.SF || {};
         <label class="f">Fahatsapan'ny mikrô (ambany = mahatsapa feo malefaka kokoa)
           <input type="range" id="st-sens" min="0.003" max="0.04" step="0.001"></label>
         <label class="f">Feon'ny zavamaneno
-          <select id="st-inst"><option value="piano">Piano</option><option value="organ">Orgue</option><option value="voice">Feo olona</option></select></label>
+          <select id="st-inst"><option value="piano">Piano</option><option value="organ">Orgue</option><option value="voice">Feon'olona (amboarampeo)</option></select></label>
         <label class="f">Fanitsiana fahatarana mikrô (segondra): <b id="st-latv"></b>
           <input type="range" id="st-lat" min="0" max="0.35" step="0.01"></label>
         <div id="st-off" class="pill" style="white-space:normal">… mijery raha voatahiry ho an'ny offline</div>

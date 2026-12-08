@@ -358,6 +358,7 @@ window.SF = window.SF || {};
           <label class="row"><input type="checkbox" id="k-follow" checked> Arahina</label>
           <label class="row" title="Raha tsy misy «Avy amin'ny / Hatramin'ny»"><input type="checkbox" id="k-rep" checked> Araho ny reprise / D.C. / D.S.</label>
         </div>
+        <div class="row kinst" style="margin-top:6px">${instPicker()}</div>
         </details>
       </div>
       <details class="kfold kmixf noprint"${C ? '' : ' open'}><summary>🎚 Feo sy hamafiny</summary><div class="kmix" id="k-mix"></div></details>
@@ -982,6 +983,7 @@ window.SF = window.SF || {};
           <label class="row"><input type="checkbox" id="k-follow" checked> Arahina</label>
           <label class="row"><input type="checkbox" id="k-rep" checked> Araho ny reprise / D.C. / D.S.</label>
         </div>
+        <div class="row kinst" style="margin-top:6px">${instPicker()}</div>
         </details>
       </div>
       <details class="kfold kmixf noprint"${C ? '' : ' open'}><summary>🎚 Feo sy hamafiny</summary><div class="kmix" id="k-mix"></div></details>
@@ -1618,7 +1620,23 @@ window.SF = window.SF || {};
     });
   }
 
+  // ---------- sound used to play the song: piano, organ or choir voices (saved in ⚙ Fikirana too) ----------
+  const INSTS = [['piano', '🎹 Piano'], ['organ', '⛪ Orgue'], ['voice', "👥 Feon'olona"]];
+  function instPicker() {
+    const cur = SF.settings.get('inst') || 'piano';
+    return `<span class="muted" style="font-size:14px">Feo:</span><span class="kseg">${INSTS.map(([k, l]) =>
+      `<button type="button" class="small${k === cur ? ' on' : ''}" data-inst="${k}">${l}</button>`).join('')}</span>`;
+  }
+  function bindInst() {
+    U.$$('[data-inst]', el).forEach(b => b.onclick = () => {
+      SF.settings.set('inst', b.dataset.inst);
+      U.$$('[data-inst]', el).forEach(x => x.classList.toggle('on', x === b));
+      if (ctrl) play();                                   // hear the new sound at once
+      else A.note(M.doMidi(sh.key) + 7, A.now() + 0.05, 0.8);
+    });
+  }
   function bindMixer() {
+    bindInst();
     const mix = U.$('#k-mix', el);
     mix.oninput = e => {
       const t = e.target;

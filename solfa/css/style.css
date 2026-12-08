@@ -292,3 +292,6 @@ body.can-write nav.bottom a.writer-only { display: block !important; }
 .dp-seg button { border: 0; background: transparent; padding: 8px 12px; border-radius: 9px; font-weight: 600; }
 .dp-seg button.on { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
 @media (max-width: 360px) { .dp-wheel { transform: scale(.9); transform-origin: top center; margin-bottom: -20px; } }
+/* choice of sound (piano / organ / choir) in the play options */
+.kseg { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.kseg button.on { background: var(--pri); color: #fff; border-color: var(--pri); }

@@ -48,18 +48,26 @@ window.SF = window.SF || {};
       g.gain.setValueAtTime(vol * 0.7, t1 - 0.03);
       g.gain.linearRampToValueAtTime(0, t1);
     } else if (inst === 'voice') {
-      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
-      const lfo = ctx.createOscillator(); lfo.frequency.value = 5.2;
-      const lg = ctx.createGain(); lg.gain.value = f * 0.006;
-      lfo.connect(lg); lg.connect(o.frequency);
-      const flt = ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = Math.min(2600, f * 4); flt.Q.value = 1.5;
-      const flt2 = ctx.createBiquadFilter(); flt2.type = 'peaking'; flt2.frequency.value = 900; flt2.gain.value = 6; flt2.Q.value = 2;
-      o.connect(flt); flt.connect(flt2); flt2.connect(g);
-      oscs.push(o, lfo);
+      // choir «aa»: 3 slightly out-of-tune singers, vowel formants, gentle vibrato
+      const vib = ctx.createOscillator(); vib.frequency.value = 5;
+      const vg = ctx.createGain(); vg.gain.value = f * 0.007; vib.connect(vg);
+      const mix = ctx.createGain(); mix.gain.value = 0.33;
+      [-7, 0, 6].forEach(cents => {
+        const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = cents;
+        vg.connect(o.frequency); o.connect(mix); oscs.push(o);
+      });
+      oscs.push(vib);
+      const low = ctx.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = Math.min(3200, f * 6); low.Q.value = 0.5;
+      mix.connect(low);
+      const body = ctx.createGain(); body.gain.value = 0.35; low.connect(body); body.connect(g);   // some of the plain tone
+      [[730, 6, 1], [1090, 7, 0.55], [2440, 9, 0.25]].forEach(([fq, q, a]) => {                   // vowel «a»
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = fq; bp.Q.value = q;
+        const ag = ctx.createGain(); ag.gain.value = a * 2.2; low.connect(bp); bp.connect(ag); ag.connect(g);
+      });
       g.gain.setValueAtTime(0, t0);
-      g.gain.linearRampToValueAtTime(vol * 0.6, t0 + 0.08);
-      g.gain.setValueAtTime(vol * 0.6, Math.max(t0 + 0.08, t1 - 0.06));
-      g.gain.linearRampToValueAtTime(0, t1 + 0.02);
+      g.gain.linearRampToValueAtTime(vol * 0.75, t0 + 0.12);
+      g.gain.setValueAtTime(vol * 0.75, Math.max(t0 + 0.12, t1 - 0.08));
+      g.gain.linearRampToValueAtTime(0, t1 + 0.04);
     } else { // piano-like
       [[1, 1, 'triangle'], [2, 0.25, 'sine'], [3, 0.08, 'sine']].forEach(([h, a, type]) => {
         const o = ctx.createOscillator(); o.type = type; o.frequency.value = f * h;
