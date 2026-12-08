@@ -98,6 +98,13 @@
         return b.preview ? { ok: true, text, count: demoData.people.length } : { ok: true, sent: demoData.people.length, text };
       }
       case "notify_task": return { ok: true, sent: 1 };
+      case "msg_read": case "msg_delete": {
+        const ids = new Set(b.ids || []);
+        if (b.action === "msg_read") demoData.messages.forEach(x => { if (b.all || ids.has(x.id)) x.read = true; });
+        else demoData.messages = demoData.messages.filter(x => !(ids.has(x.id) || (b.read_all && x.read)));
+        demoData.unread = demoData.messages.filter(x => !x.read).length;
+        return { ok: true, messages: JSON.parse(JSON.stringify(demoData.messages)), unread: demoData.unread };
+      }
       case "wallet_save": {
         const all = demoData.finance.wallets_all || demoData.finance.wallets;
         let w = all.find(x => x.id === b.id);
@@ -135,7 +142,9 @@
     finance: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/>',
     goals: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
     comm: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.9.2 5 2.2 5 5.4"/>',
-    more: '<path d="M4 7h16M4 12h16M4 17h16"/>'
+    more: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    inbox: '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z"/><path d="M8 10h8M8 13h5"/>',
+    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>'
   };
   const svg = k => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
   // screens reachable from "Hafa" (shown only to those who may see them)
@@ -145,12 +154,14 @@
     return [
       { id: "me", ico: "👤", tint: "navy", key: "m.tab_me", drawer: true },
       can.broadcast && { id: "notify", ico: "📢", tint: "gold", key: "n.title" },
+      { id: "goals", ico: "🎯", tint: "navy", key: "m.goals_title" },
       { id: "ranking", ico: "🏆", tint: "gold", key: "m.tab_ranking" },
       m.is_office && { id: "feesall", ico: "📋", tint: "green", key: "m.tab_fees_all" },
       m.is_office && { id: "attall", ico: "🕒", tint: "navy", key: "e.attendance" },
       staff && { href: "fampidirana.html", ico: "📲", tint: "green", key: "nav.entry" },
       can.letters && { href: "taratasy.html", ico: "✉", tint: "red", key: "l.title" },
       !IN_APP && (window.SITE_CONFIG || {}).ANDROID_APK && !/iPhone|iPad|iPod/.test(navigator.userAgent) && { href: (window.SITE_CONFIG || {}).ANDROID_APK, ico: "📱", tint: "green", key: "m.app_dl" },
+      { id: "theme", ico: "🎨", tint: "gold", key: "m.theme_title" },
       { id: "logout", ico: "⎋", tint: "red", key: "m.logout" }
     ].filter(Boolean);
   }
@@ -174,11 +185,13 @@
   }
   function tabBarHTML() {
     const { t } = Z();
-    const inMore = ["more", "notify", "ranking", "feesall", "attall"].indexOf(tab) >= 0;
-    const items = [["home", "m.nav_home"], ["finance", "m.nav_money"], ["goals", "m.nav_goals"], ["comm", "m.nav_comm"], ["more", "m.nav_more"]];
+    const inMore = ["more", "notify", "ranking", "feesall", "attall", "goals", "theme"].indexOf(tab) >= 0;
+    const items = [["home", "m.nav_home"], ["inbox", "m.nav_inbox"], ["finance", "m.nav_money"], ["comm", "m.nav_comm"], ["more", "m.nav_more"]];
+    const unread = unreadCount();
     return `<nav class="tabbar" aria-label="Menu">${items.map(([id, k]) => {
       const on = id === tab || (id === "more" && inMore);
-      return `<button class="tabbar__btn ${on ? "is-on" : ""}" data-tab="${id}"${on ? ' aria-current="page"' : ""}>${svg(id)}<span>${t(k)}</span></button>`;
+      const badge = id === "inbox" && unread ? `<i class="tabbar__badge">${unread > 99 ? "99+" : unread}</i>` : "";
+      return `<button class="tabbar__btn ${on ? "is-on" : ""}" data-tab="${id}"${on ? ' aria-current="page"' : ""}><b class="tabbar__ico">${svg(id)}${badge}</b><span>${t(k)}</span></button>`;
     }).join("")}</nav>`;
   }
   function screenHTML() {
@@ -187,7 +200,9 @@
     const back = `<button class="screen-back" data-tab="more">‹ ${t("m.nav_more")}</button>`;
     switch (tab) {
       case "finance": return `<section class="m-sec">${secHead("💰", "m.tab_finance")}${financeHTML()}</section>`;
-      case "goals": return `<section class="m-sec">${secHead("🎯", "m.goals_title")}<p class="muted">${t("m.goals_intro")}</p>${goalFormBlock()}${goalsHTML()}</section>`;
+      case "inbox": return `<section class="m-sec">${secHead("✉", "m.inbox_title")}${inboxHTML()}</section>`;
+      case "theme": return `${back}<section class="m-sec">${secHead("🎨", "m.theme_title")}${themeHTML()}</section>`;
+      case "goals": return `${back}<section class="m-sec">${secHead("🎯", "m.goals_title")}<p class="muted">${t("m.goals_intro")}</p>${goalFormBlock()}${goalsHTML()}</section>`;
       case "comm": return `<section class="m-sec" id="m-comm">${secHead("🤝", "about.commissions_title")}<p class="muted">${t("m.vaomiera_intro")}</p>${commHTML()}</section>`;
       case "more": return `<section class="m-sec">${secHead("☰", "m.nav_more")}${moreHTML()}</section>`;
       case "notify": if (can.broadcast) return `${back}<section class="m-sec">${secHead("📢", "n.title")}${notifyHTML()}</section>`; break;
@@ -196,7 +211,97 @@
       case "attall": if (m.is_office) return `${back}<section class="m-sec">${attendanceAllHTML()}</section>`; break;
     }
     tab = "home";
-    return `${heroHTML()}${tilesHTML()}${homeGoalsHTML()}${homeTasksHTML()}`;
+    return `${heroHTML()}${homeInboxHTML()}${tilesHTML()}${homeGoalsHTML()}${homeTasksHTML()}`;
+  }
+
+  /* ---------- messages (Hafatra) ----------
+     Every SMS / app notification sent to the member is kept in the Sheet
+     (tab "Hafatra"); here the member reads and deletes them. */
+  const KIND_ICO = { fivoriana: "📅", hamonjy: "⛪", hafa: "📢", asa: "✅", fitaovana: "🧰" };
+  let openMsg = null;          // message shown in full
+  let delMsg = null;           // message waiting for "delete?" confirmation ("read" = all read ones)
+  function msgs() { return (data && data.messages) || []; }
+  function unreadCount() { return data ? (typeof data.unread === "number" ? data.unread : msgs().filter(x => !x.read).length) : 0; }
+  function msgDate(iso) {
+    const { fmtDate } = Z();
+    const d = String(iso || "");
+    return fmtDate(d.slice(0, 10)) + (d.length > 10 ? " · " + d.slice(11, 16) : "");
+  }
+  function applyInbox(r) { if (r && r.ok && r.messages) { data.messages = r.messages; data.unread = r.unread; } }
+  function markRead(ids, all) {
+    let changed = 0;
+    msgs().forEach(x => { if (!x.read && (all || ids.indexOf(x.id) >= 0)) { x.read = true; changed++; } });
+    if (!changed) return;
+    data.unread = all ? 0 : Math.max(0, (data.unread || 0) - changed);
+    api("msg_read", all ? { all: true } : { ids }).then(applyInbox).then(render).catch(() => {});
+  }
+  function deleteMsgs(ids, readAll) {
+    data.messages = msgs().filter(x => !(ids.indexOf(x.id) >= 0 || (readAll && x.read)));
+    delMsg = null; render();
+    api("msg_delete", readAll ? { read_all: true } : { ids }).then(applyInbox).then(render).catch(() => {});
+  }
+  function msgHTML(x, compact) {
+    const { t, esc } = Z();
+    const open = openMsg === x.id;
+    const confirm = delMsg === x.id;
+    return `<li class="msg ${x.read ? "" : "msg--new"} ${open ? "is-open" : ""}">
+      <button class="msg__main" data-msg="${esc(x.id)}">
+        <span class="msg__ico">${KIND_ICO[x.kind] || "✉"}</span>
+        <span class="msg__body">
+          <span class="msg__top"><strong>${t("m.kind_" + (KIND_ICO[x.kind] ? x.kind : "hafa"))}</strong><span class="muted small">${msgDate(x.date)}</span></span>
+          <span class="msg__text">${esc(x.text)}</span>
+        </span>
+        ${x.read ? "" : '<span class="msg__dot" aria-label="new"></span>'}
+      </button>
+      ${compact ? "" : confirm
+        ? `<div class="msg__confirm"><span>${t("m.inbox_del_q")}</span><button class="btn btn--small btn--out" data-msg-del-yes="${esc(x.id)}">${t("m.inbox_del")}</button><button class="btn btn--outline btn--small" data-msg-del-no>${t("m.confirm_no")}</button></div>`
+        : `<button class="msg__del" data-msg-del="${esc(x.id)}" aria-label="${t("m.inbox_del")}">🗑</button>`}
+    </li>`;
+  }
+  function inboxHTML() {
+    const { t } = Z();
+    const list = msgs();
+    if (!list.length) return `<div class="card center muted">✉<br>${t("m.inbox_empty")}</div>`;
+    const unread = list.filter(x => !x.read).length, read = list.length - unread;
+    return `
+      <div class="inbox-actions">
+        ${unread ? `<button class="btn btn--outline btn--small" data-msg-all-read>✓ ${t("m.inbox_read_all")}</button>` : ""}
+        ${read ? (delMsg === "read"
+          ? `<span class="msg__confirm"><span>${t("m.inbox_del_read_q", { n: read })}</span><button class="btn btn--small btn--out" data-msg-del-read-yes>${t("m.inbox_del")}</button><button class="btn btn--outline btn--small" data-msg-del-no>${t("m.confirm_no")}</button></span>`
+          : `<button class="btn btn--outline btn--small" data-msg-del-read>🗑 ${t("m.inbox_del_read")}</button>`) : ""}
+      </div>
+      <ul class="msgs">${list.map(x => msgHTML(x)).join("")}</ul>`;
+  }
+  function homeInboxHTML() {
+    const { t } = Z();
+    const fresh = msgs().filter(x => !x.read);
+    if (!fresh.length) return "";
+    return `
+      <section class="home-sec home-inbox">
+        <div class="home-sec__head"><h3>📩 ${t("m.inbox_new")} <span class="count">${unreadCount()}</span></h3><button class="link-btn" data-tab="inbox">${t("m.home_see_all")} ›</button></div>
+        <ul class="msgs">${fresh.slice(0, 3).map(x => msgHTML(x, true)).join("")}</ul>
+      </section>`;
+  }
+  function topBarHTML() {
+    const { t, esc } = Z();
+    const m = data.member, n = unreadCount();
+    return `<div class="m-top">
+      <button class="m-top__me" data-open-drawer>${avatarHTML("m-top__img")}<span><strong>${esc(m.name)}</strong><span class="muted small">${esc(m.id)}${m.office_role ? " · " + esc(m.office_role) : ""}</span></span></button>
+      <button class="m-bell" data-tab="inbox" aria-label="${t("m.inbox_title")}">${svg("bell")}${n ? `<i class="m-bell__badge">${n > 99 ? "99+" : n}</i>` : ""}</button>
+    </div>`;
+  }
+
+  /* ---------- themes (saved on this phone; app.js applies them on every page) ---------- */
+  const THEMES = [["classic", "m.theme_classic"], ["dark", "m.theme_dark"], ["forest", "m.theme_green"], ["flower", "m.theme_rose"]];
+  function themeHTML() {
+    const { t } = Z();
+    const cur = (window.ZA.theme && window.ZA.theme()) || "classic";
+    return `<p class="muted">${t("m.theme_intro")}</p>
+      <div class="themes">${THEMES.map(([id, k]) => `
+        <button class="theme-card theme-card--${id} ${cur === id ? "is-on" : ""}" data-theme-pick="${id}">
+          <span class="theme-card__demo"><i></i><i></i><i></i></span>
+          <strong>${t(k)}</strong>${cur === id ? `<span class="badge badge--done">✓</span>` : ""}
+        </button>`).join("")}</div>`;
   }
 
   /* ---------- Fandraisana: unfinished goals, my tasks, my commission's tasks ---------- */
@@ -273,7 +378,7 @@
   async function loadMe() {
     const r = await api("me");
     if (!r.ok) { logout(r.error === "session_expired" ? "m.session_expired" : "m.error"); return; }
-    data = r; fullFinance = null;
+    data = r; fullFinance = null; lastLoad = Date.now();
     registerPush();
     if (!comm) comm = data.member.commission && (data.commissions || []).includes(data.member.commission) ? data.member.commission : "mine";
   }
@@ -367,6 +472,7 @@
     document.body.classList.add("has-tabbar");
     root.innerHTML = `
       ${data.sample ? `<p class="demo-note">${t("m.demo_hint")}</p>` : ""}
+      ${topBarHTML()}
       ${screenHTML()}
       ${tabBarHTML()}
       <div class="drawer-backdrop ${drawer ? "is-open" : ""}" data-close-drawer></div>
@@ -983,6 +1089,19 @@
     on("[data-comm-jump]", "click", e => { e.preventDefault(); comm = e.currentTarget.dataset.commJump; showTasks = true; goTab("comm"); render(); });
     on("[data-tab]", "click", e => { e.preventDefault(); goTab(e.currentTarget.dataset.tab); });
     on("[data-open-goal]", "click", e => { openGoals.add(e.currentTarget.dataset.openGoal); goTab("goals"); });
+    on("[data-msg]", "click", e => {
+      const id = e.currentTarget.dataset.msg;
+      delMsg = null;
+      if (tab !== "inbox") { openMsg = id; markRead([id]); goTab("inbox"); return; }
+      openMsg = openMsg === id ? null : id; markRead([id]); render();
+    });
+    on("[data-msg-del]", "click", e => { delMsg = e.currentTarget.dataset.msgDel; render(); });
+    on("[data-msg-del-no]", "click", () => { delMsg = null; render(); });
+    on("[data-msg-del-yes]", "click", e => deleteMsgs([e.currentTarget.dataset.msgDelYes], false));
+    on("[data-msg-del-read]", "click", () => { delMsg = "read"; render(); });
+    on("[data-msg-del-read-yes]", "click", () => deleteMsgs([], true));
+    on("[data-msg-all-read]", "click", () => { markRead([], true); render(); });
+    on("[data-theme-pick]", "click", e => { if (window.ZA.setTheme) window.ZA.setTheme(e.currentTarget.dataset.themePick); render(); });
     on("[data-form]", "click", e => openForm(e.currentTarget.dataset.form));
     on("[data-cancel-form]", "click", closeForm);
     on("[data-notify-task]", "click", e => notifyTask(e.currentTarget.dataset.notifyTask));
@@ -1006,6 +1125,16 @@
   }
 
   /* ---------- start ---------- */
+  let lastLoad = 0;
+  try {
+    const want = new URLSearchParams(location.search).get("tab");
+    if (want) { tab = want; saveTab(); history.replaceState(history.state, "", location.pathname); }
+  } catch (e) { /* ignore */ }
+  // back to the page after a while (e.g. from a notification): get the new messages
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || !token || !data || busy || Date.now() - lastLoad < 60000) return;
+    loadMe().then(render).catch(() => {});
+  });
   window.renderMembersPage = async function () {
     if (!window.__swReg && "serviceWorker" in navigator && location.protocol.startsWith("http")) {
       window.__swReg = true; navigator.serviceWorker.register("sw.js").catch(() => {});

@@ -291,3 +291,14 @@ Welcome SMS for new members now reads: "Tongasoa atao amin'ny fikambanana ZA SPa
   and the daily task reminders are also sent as an app notification. The SMS are unchanged.
 - Test: **ZA SPaFi → App: andramo (notification iray)**.
 - Errors are written in Apps Script → **Executions** (lines starting with "FCM" or "push").
+
+### 5.19 Members' messages (Hafatra) and themes
+
+- Paste the new `Code.gs` → **New version**, then run **setup** once: it creates the tab **Hafatra**
+  (ID, member, date, kind, text, Voavaky = read, Voafafa = deleted).
+- Every message sent from the website (meeting/event, task reminder, materials to return) and the
+  daily task reminders are written there, one row per member, even for members without phone or app.
+- Members read them in the members' page (bell 🔔 at the top, menu **Hafatra**, and the unread ones on
+  **Fandraisana**). Deleting only marks **Voafafa = Eny**: the row stays in the Sheet as history.
+- The tab can be cleaned from time to time (delete old rows), it does not break anything.
+- Themes (Hafa → Endrika sy loko) are saved on each phone only; nothing in the Sheet.

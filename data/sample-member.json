@@ -1288,5 +1288,36 @@
       "name": "Manampitahiana Aroniaina",
       "commission": "Fampandrosoana"
     }
-  ]
+  ],
+  "messages": [
+    {
+      "id": "H1",
+      "kind": "fivoriana",
+      "text": "Fivoriana. Andro: Alahady 13/12/2026. Ora: 15:00. Toerana: Fiangonana FLM Toliara. Tongava ara-potoana. Misaotra!",
+      "date": "2026-12-08T09:12",
+      "read": false
+    },
+    {
+      "id": "H2",
+      "kind": "asa",
+      "text": "Fampahatsiahivana. Asa: Fifanarahana amin'ny mpanjaitra. Fe-potoana: 15/12/2026. Rehefa vita, mariho ao amin'ny tranonkala. Misaotra!",
+      "date": "2026-12-07T08:00",
+      "read": false
+    },
+    {
+      "id": "H3",
+      "kind": "fitaovana",
+      "text": "Fampahatsiahivana. Mbola eo aminao: Akanjo fotsy M. Mba averina amin'ny Vaomiera Fitaovana azafady. Misaotra!",
+      "date": "2026-12-05T17:40",
+      "read": true
+    },
+    {
+      "id": "H4",
+      "kind": "hamonjy",
+      "text": "Hamonjy antsam-panahy. Andro: Sabotsy 28/11/2026. Ora: 14:00. Toerana: FLM Betania. Fanamiana lahy: akanjo fotsy. Fanamiana vavy: akanjo manga. Tongava ara-potoana. Misaotra!",
+      "date": "2026-11-25T10:05",
+      "read": true
+    }
+  ],
+  "unread": 2
 }

@@ -558,3 +558,23 @@ m.home_no_commtasks,No other open task for your commission.,Tsy misy asa hafa mi
 m.app_dl,Download the Android app,Alaivo ny app Android,Télécharger l'application Android,Android app download
 m.app_dl_hint,"Install the file (allow ""unknown apps"" once). It opens this page directly.","Apetraho ilay rakitra (avelao indray mandeha ny ""app tsy fantatra""). Misokatra mivantana amin'ity pejy ity ilay app.",Installez le fichier (autorisez les « applis inconnues » une fois). Il ouvre directement cette page.,Android app download
 n.app_sent,{n} app notification(s),Notification {n} tao amin'ny app,{n} notification(s) appli,Android app notifications
+m.nav_inbox,Messages,Hafatra,Messages,Members' messages / themes
+m.inbox_title,My messages,Ny hafatrako,Mes messages,Members' messages / themes
+m.inbox_empty,No messages.,Tsy misy hafatra.,Aucun message.,Members' messages / themes
+m.inbox_new,New messages,Hafatra vaovao,Nouveaux messages,Members' messages / themes
+m.inbox_read_all,Mark all as read,Mariho fa voavaky daholo,Tout marquer comme lu,Members' messages / themes
+m.inbox_del_read,Delete read messages,Fafao ireo efa voavaky,Supprimer les messages lus,Members' messages / themes
+m.inbox_del,Delete,Fafao,Supprimer,Members' messages / themes
+m.inbox_del_q,Delete this message?,Hofafana ity hafatra ity?,Supprimer ce message ?,Members' messages / themes
+m.inbox_del_read_q,Delete the {n} read messages?,Hofafana ireo hafatra {n} efa voavaky?,Supprimer les {n} messages lus ?,Members' messages / themes
+m.kind_fivoriana,Meeting,Fivoriana,Réunion,Members' messages / themes
+m.kind_hamonjy,Church service,Hamonjy antsam-panahy,Culte,Members' messages / themes
+m.kind_hafa,Announcement,Filazana,Annonce,Members' messages / themes
+m.kind_asa,Task,Asa,Tâche,Members' messages / themes
+m.kind_fitaovana,Materials,Fitaovana,Matériel,Members' messages / themes
+m.theme_title,Theme,Endrika sy loko,Thème,Members' messages / themes
+m.theme_intro,Choose the colours you like. Only this phone changes.,Safidio ny loko tianao. Ity finday ity ihany no miova.,Choisissez vos couleurs. Seul ce téléphone change.,Members' messages / themes
+m.theme_classic,Classic (blue and gold),Klasika (manga sy volamena),Classique (bleu et or),Members' messages / themes
+m.theme_dark,Night (dark),Alina (maizina),Nuit (sombre),Members' messages / themes
+m.theme_green,Forest (green),Ala (maitso),Forêt (vert),Members' messages / themes
+m.theme_rose,Flower (purple),Voninkazo (volomparasy),Fleur (violet),Members' messages / themes

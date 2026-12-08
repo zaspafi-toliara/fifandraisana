@@ -525,7 +525,22 @@
 
   // helpers shared with members.js
   const num = v => Number(String(v == null ? "" : v).replace(/\D/g, "")) || 0;   // Ariary: whole numbers
-  window.ZA = { t, esc, money, fmtDate, fetchText, num, lang: () => LANG, data: () => DATA, walletBar };
+  /* ---------- colour themes (chosen on the members' page, kept on this phone) ---------- */
+  const THEME_KEY = "za_theme";
+  function currentTheme() { try { return localStorage.getItem(THEME_KEY) || "classic"; } catch (e) { return "classic"; } }
+  function setTheme(id) {
+    try { localStorage.setItem(THEME_KEY, id); } catch (e) { /* ignore */ }
+    applyTheme();
+  }
+  function applyTheme() {
+    const id = currentTheme();
+    if (id === "classic") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = id;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = { dark: "#111725", forest: "#1f6b4f", flower: "#5b2a86" }[id] || "#1b3a8a";
+  }
+  applyTheme();
+
+  window.ZA = { t, esc, money, fmtDate, fetchText, num, lang: () => LANG, data: () => DATA, walletBar, theme: currentTheme, setTheme };
 
   async function init() {
     document.documentElement.lang = LANG;

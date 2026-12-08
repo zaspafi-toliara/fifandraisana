@@ -73,6 +73,11 @@ const S = {
     headers: ["ID", "Anarana", "Tanjona", "Aseho", "Ambiny", "Sata", "Daty namoronana", "Vola ankehitriny", "Isan-jato", "Fanamarihana"],
     widths:  [70, 220, 120, 80, 80, 110, 130, 140, 90, 300]
   },
+  messages: {
+    name: "Hafatra",
+    headers: ["ID", "ID mpikambana", "Daty", "Karazany", "Hafatra", "Voavaky", "Voafafa"],
+    widths:  [150, 120, 150, 110, 480, 80, 80]
+  },
   devices: {
     name: "Finday app",
     headers: ["ID mpikambana", "Token", "Daty", "Fitaovana"],
@@ -310,6 +315,8 @@ function doPost(e) {
                             const id = savePhoto_(m["ID"], b.image);
                             return id ? { ok: true, photo: id } : { ok: false, error: "bad_image" };
                           }));
+      case "msg_read":        return json_(withMember_(body, msgRead_));
+      case "msg_delete":      return json_(withMember_(body, msgDelete_));
       case "push_register":   return json_(withMember_(body, pushRegister_));
       case "push_unregister": return json_(withMember_(body, pushUnregister_));
       case "logout":      logout_(body.token); return json_({ ok: true });
@@ -559,6 +566,7 @@ function me_(m) {
     top: { fees: feeTop, attendance: attTop },
     finance: financeSummary_(5)
   };
+  Object.assign(out, inboxFor_(m["ID"]));
 
   /* --- office only: everyone's fees --- */
   if (isOffice_(m)) {
@@ -1143,7 +1151,7 @@ function sendReminders() {
       : members.filter(x => String(x["Vaomiera"]).toLowerCase() === who.toLowerCase());
     const phones = targets.map(x => x["Finday"]).filter(Boolean);
     const appIds = targets.map(x => String(x["ID"]));
-    if (!phones.length && !pushCount_(appIds)) return;
+    if (!appIds.length) return;
 
     const title = String(t["Asa"]).slice(0, 60);
     const text = kind === "before"
@@ -1152,11 +1160,11 @@ function sendReminders() {
         ? "ZA SPaFi: Androany no fe-potoan'ny asa: " + title + ". Rehefa vita, mariho ao amin'ny tranonkala. Misaotra!"
         : "ZA SPaFi: Tara ny asa: " + title + " (fe-potoana " + fmt(due) + "). Mariho ao amin'ny tranonkala raha efa vita. Misaotra!";
     const res = phones.length ? smsSend_(phones, text) : { ok: false, error: "no_phone" };
+    inbox_(appIds, "asa", text);
     const pushed = pushToMembers_(appIds, text);
-    if (res.ok || pushed) {
-      logSh.appendRow([new Date(), "SMS", "reminder", title + " → " + targets.map(x => x["ID"]).join(", ") + (pushed ? " (+" + pushed + " app)" : ""), key]);
-      count += phones.length;
-    }
+    // logged even without SMS: the message is in the members' inbox, so it is not sent twice
+    logSh.appendRow([new Date(), res.ok ? "SMS" : "Hafatra", "reminder", title + " → " + targets.map(x => x["ID"]).join(", ") + (pushed ? " (+" + pushed + " app)" : ""), key]);
+    count += phones.length;
     if (!res.ok && phones.length) console.error("SMS failed for task " + t["ID"] + ": " + res.error);
   });
 }
@@ -1243,8 +1251,10 @@ function broadcast_(m, b) {
   if (b.preview) return { ok: true, text, count: people.length, app: pushCount_(activeIds_()) };
   const res = smsSend_(people.map(x => x["Finday"]), text);
   if (res.ok) logSms_(m, "broadcast", text, res.sent);
-  const pushed = pushToMembers_(activeIds_(), text);
-  if (!res.ok && pushed) return { ok: true, sent: 0, pushed, text, sms_error: res.error };
+  const ids = activeIds_();
+  inbox_(ids, b.kind === "hamonjy" || b.kind === "hafa" ? b.kind : "fivoriana", text);
+  const pushed = pushToMembers_(ids, text);
+  if (!res.ok) return { ok: true, sent: 0, pushed, inbox: ids.length, text, sms_error: res.error };
   return res.ok ? { ok: true, sent: res.sent, pushed, text } : { ok: false, error: "sms_failed", detail: res.error };
 }
 
@@ -1258,13 +1268,14 @@ function notifyTask_(m, b) {
     ? activePhones_(x => String(x["ID"]).toUpperCase() === who.toUpperCase())
     : activePhones_(x => String(x["Vaomiera"]).toLowerCase() === (who || String(t["Vaomiera"] || "")).toLowerCase());
   const appIds = taskTargetIds_(who || String(t["Vaomiera"] || ""));
-  if (!targets.length && !pushCount_(appIds)) return { ok: false, error: "no_phone" };
+  if (!targets.length && !appIds.length) return { ok: false, error: "no_phone" };
   const due = t["Fe-potoana"] instanceof Date ? " Fe-potoana: " + Utilities.formatDate(t["Fe-potoana"], TZ, "dd/MM/yyyy") + "." : "";
   const text = "ZA SPaFi: Fampahatsiahivana. Asa: " + String(t["Asa"]).slice(0, 80) + "." + due + " Rehefa vita, mariho ao amin'ny tranonkala. Misaotra!";
   const res = targets.length ? smsSend_(targets.map(x => x["Finday"]), text) : { ok: false, error: "no_phone" };
   if (res.ok) logSms_(m, "task", text, res.sent);
+  inbox_(appIds, "asa", text);
   const pushed = pushToMembers_(appIds, text);
-  if (!res.ok && pushed) return { ok: true, sent: 0, pushed };
+  if (!res.ok && (pushed || appIds.length)) return { ok: true, sent: 0, pushed, inbox: appIds.length };
   return res.ok ? { ok: true, sent: res.sent, pushed } : { ok: false, error: "sms_failed", detail: res.error };
 }
 
@@ -1281,7 +1292,8 @@ function notifyMaterials_(m, b) {
   Object.keys(byMember).forEach(id => {
     const p = members.find(x => String(x["ID"]) === id);
     const hasApp = pushCount_([id]) > 0;
-    if (!p && !hasApp) { missing++; return; }
+    const known = activeIds_().indexOf(id) >= 0;
+    if (!p && !hasApp && !known) { missing++; return; }
     const names = byMember[id].map(l => {
       const x = mats.find(y => String(y["ID"]) === String(l["ID fitaovana"])) || {};
       const type = String(x["Karazany"] || ""), desc = String(x["Famaritana"] || "");
@@ -1289,12 +1301,68 @@ function notifyMaterials_(m, b) {
       return [label, x["Habe"]].filter(Boolean).join(" ") || String(l["ID fitaovana"]);
     });
     const text = "ZA SPaFi: Fampahatsiahivana. Mbola eo aminao: " + names.join(", ").slice(0, 200) + ". Mba averina amin'ny Vaomiera Fitaovana azafady. Misaotra!";
+    if (known) inbox_([id], "fitaovana", text);
     if (hasApp) pushed += pushToMembers_([id], text);
     if (!p) return;
     const res = smsSend_([p["Finday"]], text);
     if (res.ok) { sent++; logSms_(m, "materials", text, 1); } else if (!hasApp) missing++;
   });
   return { ok: true, sent, missing, pushed };
+}
+
+/* ==========================================================================
+   Members' messages (tab "Hafatra")
+   Every SMS / app notification is also kept here, one row per member, so it
+   can be read (and deleted) on the members' page, even without phone or app.
+   ========================================================================== */
+const INBOX_MAX = 60;           // messages sent to the page (newest first)
+
+function inbox_(ids, kind, text) {
+  ids = Array.from(new Set((ids || []).map(String).filter(Boolean)));
+  if (!ids.length || !text) return;
+  let sh;
+  try { sh = sheet_("messages"); } catch (e) { return; }      // tab not created yet (run setup)
+  const now = new Date(), msg = String(text).replace(/^ZA SPaFi:\s*/, "").slice(0, 900);
+  const rows = ids.map(id => ["H" + Utilities.getUuid().replace(/-/g, "").slice(0, 12).toUpperCase(), id, now, kind || "hafa", msg, "", ""]);
+  sh.getRange(sh.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
+}
+
+function inboxFor_(memberId) {
+  let rows = [];
+  try { rows = rows_("messages"); } catch (e) { return { messages: [], unread: 0 }; }
+  const mine = rows.filter(r => String(r["ID mpikambana"]) === String(memberId) && r["Voafafa"] !== "Eny");
+  const unread = mine.filter(r => r["Voavaky"] !== "Eny").length;
+  const messages = mine.sort((a, b) => (a["Daty"] < b["Daty"] ? 1 : -1)).slice(0, INBOX_MAX).map(r => ({
+    id: String(r["ID"]), kind: String(r["Karazany"] || "hafa"), text: String(r["Hafatra"] || ""),
+    date: r["Daty"] instanceof Date ? Utilities.formatDate(r["Daty"], TZ, "yyyy-MM-dd'T'HH:mm") : String(r["Daty"] || ""),
+    read: r["Voavaky"] === "Eny"
+  }));
+  return { messages, unread };
+}
+
+/* Sets "Eny" in one column (Voavaky / Voafafa) for this member's messages */
+function inboxMark_(m, col, pick) {
+  const sh = sheet_("messages");
+  const data = sh.getDataRange().getValues();
+  const h = data[0], cId = h.indexOf("ID"), cWho = h.indexOf("ID mpikambana"), c = h.indexOf(col), cRead = h.indexOf("Voavaky");
+  let n = 0;
+  const out = data.slice(1).map(r => {
+    const mineRow = String(r[cWho]) === String(m["ID"]);
+    if (mineRow && r[c] !== "Eny" && pick(String(r[cId]), r[cRead] === "Eny")) { n++; return ["Eny"]; }
+    return [r[c]];
+  });
+  if (n) sh.getRange(2, c + 1, out.length, 1).setValues(out);
+  return n;
+}
+function msgRead_(m, b) {
+  const ids = new Set((b.ids || []).map(String));
+  const n = inboxMark_(m, "Voavaky", id => b.all === true || ids.has(id));
+  return Object.assign({ ok: true, changed: n }, inboxFor_(m["ID"]));
+}
+function msgDelete_(m, b) {
+  const ids = new Set((b.ids || []).map(String));
+  const n = inboxMark_(m, "Voafafa", (id, read) => ids.has(id) || (b.read_all === true && read));
+  return Object.assign({ ok: true, changed: n }, inboxFor_(m["ID"]));
 }
 
 /* ==========================================================================
@@ -1406,7 +1474,7 @@ function pushToMembers_(ids, text, url) {
     const auth = fcmAccess_();
     if (!auth) return 0;
     const body = String(text || "").replace(/^ZA SPaFi:\s*/, "").slice(0, 900);
-    const link = url || membersUrl_();
+    const link = url || (membersUrl_() ? membersUrl_() + "?tab=inbox" : "");
     const reqs = tokens.map(tok => ({
       url: "https://fcm.googleapis.com/v1/projects/" + auth.project + "/messages:send",
       method: "post", contentType: "application/json", muteHttpExceptions: true,
