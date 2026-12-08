@@ -41,7 +41,29 @@ window.SF = window.SF || {};
     if (NUANCES.includes(x.nu)) o.nu = x.nu;
     if (x.tx && String(x.tx).trim()) o.tx = String(x.tx).trim().slice(0, 40);
     if (Array.isArray(x.fm)) { const f = [...new Set(x.fm.map(Number).filter(b => b >= 0 && b < 8))].sort(); if (f.length) o.fm = f; }
+    if (x.ch && typeof x.ch === 'object') {
+      const c = {};
+      Object.keys(x.ch).forEach(b => { const v = String(x.ch[b] || '').replace(/\s+/g, ''); if (+b >= 0 && +b < 8 && (parseChord(v, 'maj') || v === '*')) c[+b] = v; });
+      if (Object.keys(c).length) o.ch = c;
+    }
     return o;
+  }
+  /** chord mark → { n, pc: pitch classes from dô, f: T/S/D }. Roman numerals from dô (or from lâ in a minor song):
+   *  I ii iii IV V vi vii° · «m» = minor (VIm = vi) · «7» = with 7th (V7, ii7) · «°» or «dim» = diminished · b/# before = lowered/raised */
+  function parseChord(sym, mode) {
+    const x = String(sym || '').replace(/\s+/g, '');
+    const m = x.match(/^([b#♭♯])?(VII|VI|IV|V|III|II|I|vii|vi|iv|v|iii|ii|i)(m|min|dim|°|o)?(7)?$/);
+    if (!m) return null;
+    const ROM = { i: 0, ii: 1, iii: 2, iv: 3, v: 4, vi: 5, vii: 6 };
+    const idx = ROM[m[2].toLowerCase()];
+    const minor = mode === 'min';
+    const scale = minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11];
+    const root = (minor ? 9 : 0) + scale[idx] + (m[1] === 'b' || m[1] === '♭' ? -1 : m[1] ? 1 : 0);
+    const dim = /^(dim|°|o)$/.test(m[3] || ''), low = m[2] === m[2].toLowerCase() || /^m/.test(m[3] || '');
+    const iv = dim ? [0, 3, 6] : low ? [0, 3, 7] : [0, 4, 7];
+    if (m[4]) iv.push(dim ? 9 : 10);
+    const F = ['T', 'S', 'T', 'S', 'D', 'T', 'D'];
+    return { n: x, pc: iv.map(v => ((root + v) % 12 + 12) % 12), f: F[idx], c: 0, forced: true };
   }
   const SEMI = { d: 0, di: 1, ra: 1, r: 2, re: 2, ri: 3, ma: 3, me: 3, m: 4, f: 5, fi: 6, fe: 6, s: 7, si: 8, se: 8, lo: 8, l: 9, le: 10, li: 10, ta: 10, te: 10, t: 11 };
 
@@ -414,6 +436,10 @@ window.SF = window.SF || {};
     const k = mkOf(i), n = nB();
     return (k.fm || []).filter(b => b < n).map(b => `<span class="kferm" style="left:calc(${(b + 0.5) / n * 100}% - 9px)" title="Point d'orgue, temps ${b + 1}">${FERM}</span>`).join('');
   }
+  function chordMarks(i) {
+    const k = mkOf(i), n = nB();
+    return Object.keys(k.ch || {}).filter(b => +b < n).map(b => `<span class="kchd" style="left:calc(${+b / n * 100}% + 2px)" title="Akôrda (temps ${+b + 1})">${U.esc(k.ch[b] === '*' ? '✱' : k.ch[b])}</span>`).join('');
+  }
   function endBadges(i) {
     const k = mkOf(i); let h = '';
     if (k.fine) h += '<span class="kbg">Fine</span>';
@@ -433,6 +459,10 @@ window.SF = window.SF || {};
       </div>
       <div class="row" style="gap:10px;margin:0 0 10px"><b>𝄐 Point d'orgue</b> amin'ny temps:
         ${Array.from({ length: nB() }, (_, b) => `<label class="row"><input type="checkbox" data-fm="${b}"${(k.fm || []).includes(b) ? ' checked' : ''}> ${b + 1}</label>`).join('')}</div>
+      <div style="margin:0 0 10px"><b>🎼 Akôrda ho an'ny harmonisation</b> <span class="muted">(I, IV, V, V7, VIm, ii…; mitohy hatramin'ny akôrda manaraka; ✱ = averina ho azy)</span>
+        <div class="row" style="gap:6px;margin-top:4px">${Array.from({ length: nB() }, (_, b) => `<label class="f" style="width:58px">${b + 1}<input type="text" data-ch="${b}" list="mk-chl" maxlength="7" autocapitalize="off" autocomplete="off" style="width:56px" value="${U.esc((k.ch || {})[b] || '')}"></label>`).join('')}</div>
+        <datalist id="mk-chl">${['I', 'ii', 'iii', 'IV', 'V', 'V7', 'VIm', 'vii°', 'ii7', 'IV7', 'II7', 'III7', 'VI7', 'bVII', '*'].map(v => `<option value="${v}">`).join('')}</datalist>
+        <div class="feedback bad" id="mk-chbad" style="font-size:13px"></div></div>
       <label class="f">Soratra hafa (ohatra: Solo, Tutti, Bis)<input type="text" id="mk-tx" maxlength="40"></label>
       <div class="row" style="margin-top:10px"><button class="pri" id="mk-ok">Ekena</button><button id="mk-clr">Fafao ny marika</button><button onclick="SF.ui.closeModal()">Aoka ihany</button></div>`, m => {
       U.$('#mk-tx', m).value = k.tx || '';
@@ -440,6 +470,9 @@ window.SF = window.SF || {};
         const o = { nu: U.$('#mk-nu', m).value, tx: U.$('#mk-tx', m).value };
         U.$$('[data-k]', m).forEach(c => { o[c.dataset.k] = c.checked; });
         o.fm = U.$$('[data-fm]', m).filter(c => c.checked).map(c => +c.dataset.fm);
+        o.ch = {}; let bad = '';
+        U.$$('[data-ch]', m).forEach(c => { const v = c.value.replace(/\s+/g, ''); if (!v) return; if (v === '*' || parseChord(v, 'maj')) o.ch[c.dataset.ch] = v; else bad = v; });
+        if (bad) { U.$('#mk-chbad', m).textContent = `Tsy fantatra ny akôrda «${bad}» (ohatra: I, IV, V7, VIm).`; return; }
         sh.measures[i].mk = cleanMk(o); U.closeModal(); stop(); score(); save();
       };
       U.$('#mk-clr', m).onclick = () => { sh.measures[i].mk = {}; U.closeModal(); stop(); score(); save(); };
@@ -456,7 +489,7 @@ window.SF = window.SF || {};
       const msys = sh.measures.slice(s, s + per);
       const rowsHere = ro ? ROWS_ALL.filter(r => r.v ? msys.some(m => !isEmpty(m[r.v])) : msys.some(m => !isEmpty(m[r.l])))
         : C ? rowsEdit().filter(rowVisible) : rowsEdit();
-      for (let i = s; i < s + per; i++) h += i < n ? `<div class="kmh${bars(i)}" data-m="${i}"><button class="small knum" data-play="${i}" title="Alefa avy eto">${i + 1}</button>${badges(i)}<span class="grow"></span>${endBadges(i)}${fermatas(i)}${ro ? '' : C ? `<button class="small kx noprint" data-mm="${i}" title="Mesure: marika, ampio, fafao">⋯</button><span hidden><button data-ins="${i}"></button><button data-del="${i}"></button></span>` : `<button class="small kx noprint" data-mk="${i}" title="Marika (nuance, reprise, D.C. …)">🏷</button><button class="small kx noprint" data-ins="${i}" title="Mesure vaovao aorian'ity">+</button><button class="small kx noprint" data-del="${i}" title="Fafao ity mesure ity">×</button>`}</div>` : '<div class="kmh"></div>';
+      for (let i = s; i < s + per; i++) h += i < n ? `<div class="kmh${bars(i)}" data-m="${i}"><button class="small knum" data-play="${i}" title="Alefa avy eto">${i + 1}</button>${badges(i)}<span class="grow"></span>${endBadges(i)}${fermatas(i)}${chordMarks(i)}${ro ? '' : C ? `<button class="small kx noprint" data-mm="${i}" title="Mesure: marika, ampio, fafao">⋯</button><span hidden><button data-ins="${i}"></button><button data-del="${i}"></button></span>` : `<button class="small kx noprint" data-mk="${i}" title="Marika (nuance, reprise, D.C. …)">🏷</button><button class="small kx noprint" data-ins="${i}" title="Mesure vaovao aorian'ity">+</button><button class="small kx noprint" data-del="${i}" title="Fafao ity mesure ity">×</button>`}</div>` : '<div class="kmh"></div>';
       rowsHere.forEach(row => {
         if (row.v) {
           const v = VBY[row.v];
@@ -1419,18 +1452,30 @@ window.SF = window.SF || {};
     const mode = o.mode !== 'auto' ? o.mode : (pcOf(mel[mel.length - 1].midi - doM) === 9 ? 'min' : 'maj');
     const C = CHORDS[mode];
     const idx = slots.map((x, k) => x.s != null ? k : -1).filter(k => k >= 0);
-    // --- chords (Viterbi)
+    // chords written above the measures (🏷 → Akôrda): each one holds until the next one («*» = automatic again).
+    // Numerals count from dô, or from lâ when «Mineur» is chosen.
+    const marks = [];
+    sh.measures.forEach((mm, mi) => Object.keys((mm.mk || {}).ch || {}).forEach(b => marks.push({ t: mi * n + +b, v: mm.mk.ch[b] })));
+    marks.sort((x, y) => x.t - y.t);
+    const forcedAt = k => {
+      const t = o.a * n + k * R + 1e-6; let f = null;
+      for (const mk of marks) { if (mk.t <= t) f = mk.v; else break; }
+      return f && f !== '*' ? parseChord(f, o.mode === 'min' ? 'min' : 'maj') : null;
+    };
+    const cand = idx.map(k => { const f = forcedAt(k); return f ? [f] : C; });
+    // --- chords (Viterbi; a written chord is the only choice for its slots)
     let V = [], back = [];
     idx.forEach((k, q) => {
-      const sl = slots[k], pc = pcOf(sl.s - doM), last = q === idx.length - 1, pen = q === idx.length - 2;
-      const unit = C.map(ch => ch.c + (ch.pc.includes(pc) ? 0 : 6) + (last ? (ch === C[0] ? 0 : 5) : 0) + (pen ? (ch.f === 'D' ? -0.6 : 0.4) : 0) + (q === 0 ? (ch === C[0] ? 0 : 1.2) : 0));
-      if (q === 0) { V = unit.slice(); back.push(C.map(() => -1)); return; }
+      const sl = slots[k], pc = pcOf(sl.s - doM), last = q === idx.length - 1, pen = q === idx.length - 2, Cq = cand[q];
+      const unit = Cq.map(ch => ch.forced ? 0 : ch.c + (ch.pc.includes(pc) ? 0 : 6) + (last ? (ch === C[0] ? 0 : 5) : 0) + (pen ? (ch.f === 'D' ? -0.6 : 0.4) : 0) + (q === 0 ? (ch === C[0] ? 0 : 1.2) : 0));
+      if (q === 0) { V = unit.slice(); back.push(Cq.map(() => -1)); return; }
       const hold = !sl.onset && slots[idx[q - 1]].s === sl.s && idx[q - 1] === k - 1;
-      const nv = [], bk = [];
-      C.forEach((cj, j) => {
+      const Cp = cand[q - 1], nv = [], bk = [];
+      Cq.forEach((cj, j) => {
         let best = Infinity, bi = 0;
-        C.forEach((ci, i) => {
-          const tr = hold ? (i === j ? 0 : 99) : FT[ci.f][cj.f] + (i === j ? .4 : 0) + (ci.n === 'V7' && cj.f !== 'T' ? 1 : 0);
+        Cp.forEach((ci, i) => {
+          const same = ci.n === cj.n;
+          const tr = hold && !cj.forced ? (same ? 0 : 99) : FT[ci.f][cj.f] + (same ? .4 : 0) + (ci.n === 'V7' && cj.f !== 'T' ? 1 : 0);
           if (V[i] + tr < best) { best = V[i] + tr; bi = i; }
         });
         nv.push(best + unit[j]); bk.push(bi);
@@ -1439,10 +1484,23 @@ window.SF = window.SF || {};
     });
     const chordAt = new Array(idx.length);
     let j = V.indexOf(Math.min(...V));
-    for (let q = idx.length - 1; q >= 0; q--) { chordAt[q] = C[j]; j = back[q][j]; }
+    for (let q = idx.length - 1; q >= 0; q--) { chordAt[q] = cand[q][j]; j = back[q][j]; }
     // --- voicings
     const cands = (v, pcs) => { const r = []; for (let m = VRANGE[v][0]; m <= VRANGE[v][1]; m++) if (pcs.includes(pcOf(m - doM))) r.push(m); return r; };
     const tess = (v, m) => Math.max(0, VRANGE[v][2] - m, m - VRANGE[v][3]) * 0.5;
+    // «close» style (choir hymns): Alto = the chord note just below the Soprano, Tenor (as written, it sounds
+    // an octave lower) = the chord note just below the Alto. e.g. I: S d' → A s, T m · S m → A d, T s · V: S s → A r, T t
+    const below = (x, pcs) => { for (let m = x - 1; m > x - 13; m--) if (pcs.includes(pcOf(m - doM))) return m; return null; };
+    const closeCost = (ch, s, A, T) => {
+      if (o.style === 'free') return A === s ? 0.8 : 0;
+      const tw = T - 12 * sh.voices.T.oct;                                // tenor as written (oct −1 → written an octave higher)
+      let c = A === s ? 4 : 0;                                            // unison S–A: almost never
+      const a0 = below(s, ch.pc);                                         // next chord note under the melody
+      if (A !== a0) c += 3 + (s - A === 12 ? 1.5 : 0);
+      const t0 = below(A, ch.pc);
+      if (tw !== t0) c += 2;
+      return c;
+    };
     const voicings = (ch, s, sEnd, low) => {
       const out = [], root = ch.pc[0], third = ch.pc[1], fifth = ch.pc[2], sev = ch.pc[3];
       for (const B of cands('B', ch.pc)) {
@@ -1450,10 +1508,12 @@ window.SF = window.SF || {};
         for (const T of cands('T', ch.pc)) {
           if (T < B || T - B > 19) continue;
           for (const A of cands('A', ch.pc)) {
-            if (A < T || A > s || s - A > 12 || A - T > 12) continue;
+            // close style: the tenor sings an octave below what is written, so Alto–Tenor may exceed an octave
+            if (A < T || A > s || s - A > 12 || A - T > (o.style === 'free' ? 12 : 19)) continue;
             const ps = [s, A, T, B].map(m => pcOf(m - doM));
             if (!ps.includes(root) || !ps.includes(third)) continue;
-            let c = inv + tess('A', A) + tess('T', T) + tess('B', B) + (A > low ? 3 : 0);   // melody notes inside the slot stay above the alto
+            let c = inv + tess('A', A) + tess('T', T) + tess('B', B) + (A > low ? 3 : 0)   // melody notes inside the slot stay above the alto
+              + closeCost(ch, s, A, T);
             if (!ps.includes(fifth)) c += 0.6;
             if (sev != null && !ps.includes(sev)) c += 0.8;
             if (ps.filter(p => p === third).length > 1) c += 1.2;
@@ -1537,6 +1597,8 @@ window.SF = window.SF || {};
       <div class="row" style="margin:8px 0"><label class="f">Mesure<input type="number" id="h-a" min="1" max="${N}" value="1" style="width:64px"></label>
         <label class="f">hatramin'ny<input type="number" id="h-b" min="1" max="${N}" value="${N}" style="width:64px"></label></div>
       <label class="f">Fiovan'ny akôrda<select id="h-r"><option value="1">isaky ny temps</option>${n % 2 === 0 && n > 2 ? `<option value="${n / 2}">isaky ny tapaky ny mesure</option>` : ''}<option value="${n}">isaky ny mesure</option></select></label>
+      <label class="f">Fomba<select id="h-style"><option value="close">Akaiky: Alto eo ambanin'ny Soprano, Ténor eo ambanin'ny Alto (hira fiangonana)</option><option value="free">Malalaka (taloha)</option></select></label>
+      <p class="muted" style="margin:4px 0 8px">Akôrda voasoratra amin'ny 🏷 (I, IV, V7, VIm…) no arahina; ny tsy misy dia safidian'ny app.</p>
       <label class="f">Mode<select id="h-mode"><option value="auto">Ho azy</option><option value="maj">Majeur (miafara amin'ny dô)</option><option value="min">Mineur (miafara amin'ny lâ)</option></select></label>
       <label class="row" style="margin:8px 0"><input type="checkbox" id="h-keep" checked> Avelao tsy kitihina ny mesure efa misy feo</label>
       <div class="row"><button class="pri" id="h-ok">🎼 Amboary</button><button onclick="SF.ui.closeModal()">Aoka ihany</button></div>
@@ -1546,7 +1608,7 @@ window.SF = window.SF || {};
         const targets = U.$$('[data-ht]', m).filter(c => c.checked).map(c => c.dataset.ht);
         if (!targets.length) { U.$('#h-msg', m).textContent = 'Misafidiana feo iray farafahakeliny.'; return; }
         const before = JSON.stringify(sh.measures);
-        const r = harmonize({ src: U.$('#h-src', m).value, targets, a, b, R: +U.$('#h-r', m).value, mode: U.$('#h-mode', m).value, keep: U.$('#h-keep', m).checked });
+        const r = harmonize({ src: U.$('#h-src', m).value, targets, a, b, R: +U.$('#h-r', m).value, mode: U.$('#h-mode', m).value, keep: U.$('#h-keep', m).checked, style: U.$('#h-style', m).value });
         if (r.err) { sh.measures = JSON.parse(before); U.$('#h-msg', m).textContent = r.err; return; }
         undoStack.push(before); if (undoStack.length > 20) undoStack.shift();
         if (visBy[sh.id]) targets.forEach(v => { delete visBy[sh.id][v]; });

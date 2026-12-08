@@ -966,3 +966,20 @@ html[data-theme="dark"] .note-box { background: #3a3220; color: #f3dfa6; }
 .fcell--unpaid { background: var(--red); }
 .fcell--future { background: var(--line); }
 .fcell--na { background: transparent; border: 1px dashed var(--line); }
+
+/* ☰ menu button turns into ✕ while the menu is open */
+.nav-toggle span { transition: transform .2s, opacity .2s; }
+.nav-toggle.is-open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+.nav-toggle.is-open span:nth-child(2) { opacity: 0; }
+.nav-toggle.is-open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+/* members' greeting: information (ID, commission, role) looks flat; things to tap look like real buttons */
+.dash-hero__chips span { background: transparent; border: 0; padding: 2px 4px 2px 0; font-weight: 600; opacity: .85; border-radius: 0; }
+.dash-hero__chips span + span::before { content: "·"; margin-right: 8px; opacity: .6; }
+.dash-hero .btn { box-shadow: 0 4px 0 rgba(0, 0, 0, .25), 0 6px 14px rgba(0, 0, 0, .2); transition: transform .08s, box-shadow .08s; }
+.dash-hero .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
+.dash-hero .btn--outline-light { background: #fff; color: var(--navy-dark); border: 0; margin-left: 0; margin-right: 6px; font-weight: 700; }
+.dash-hero .btn--outline-light:hover { background: #f1f4fb; }
+.dash-hero .btn::after { content: " ›"; font-weight: 800; }
+.dash-hero .btn--gold { margin-right: 6px; }
+html[data-theme="dark"] .dash-hero .btn--outline-light { background: #eef2ff; color: #0d1b45; }

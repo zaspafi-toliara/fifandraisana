@@ -556,7 +556,7 @@ m.home_see_all,See all,Hijery rehetra,Tout voir,Members' page home screen
 m.home_no_mytasks,No task waiting for you.,Tsy misy asa miandry anao.,Aucune tâche en attente pour vous.,Members' page home screen
 m.home_no_commtasks,No other open task for your commission.,Tsy misy asa hafa miandry ny vaomieranao.,Aucune autre tâche en attente pour votre commission.,Members' page home screen
 m.app_dl,Download the Android app,Alaivo ny app Android,Télécharger l'application Android,Android app download
-m.app_dl_hint,"Install the file (allow ""unknown apps"" once). It opens this page directly.","Apetraho ilay rakitra (avelao indray mandeha ny ""app tsy fantatra""). Misokatra mivantana amin'ity pejy ity ilay app.",Installez le fichier (autorisez les « applis inconnues » une fois). Il ouvre directement cette page.,Android app download
+m.app_dl_hint,"Download and install the application (allow ""unknown apps"" once). It opens this page directly.","Alaivo ary ampidiro ny application (avelao indray mandeha ny ""app tsy fantatra""). Misokatra mivantana amin'ity pejy ity ilay app.",Téléchargez et installez l'application (autorisez les « applis inconnues » une fois). Elle ouvre directement cette page.,Android app download
 n.app_sent,{n} app notification(s),Notification {n} tao amin'ny app,{n} notification(s) appli,Android app notifications
 m.nav_inbox,Messages,Hafatra,Messages,Members' messages / themes
 m.inbox_title,My messages,Ny hafatrako,Mes messages,Members' messages / themes

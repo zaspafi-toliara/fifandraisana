@@ -221,10 +221,18 @@
     document.body.append(footer);
 
     const toggle = $(".nav-toggle"), nav = $("#nav");
-    toggle.addEventListener("click", () => {
-      const open = nav.classList.toggle("is-open");
+    // ☰ opens the menu and becomes ✕; a tap anywhere outside the menu (or on a link) closes it
+    const setOpen = open => {
+      nav.classList.toggle("is-open", open);
+      toggle.classList.toggle("is-open", open);
       toggle.setAttribute("aria-expanded", open);
+    };
+    toggle.addEventListener("click", e => { e.stopPropagation(); setOpen(!nav.classList.contains("is-open")); });
+    document.addEventListener("click", e => {
+      if (!nav.classList.contains("is-open")) return;
+      if (!nav.contains(e.target) || e.target.closest("a")) setOpen(false);
     });
+    document.addEventListener("keydown", e => { if (e.key === "Escape") setOpen(false); });
     document.querySelectorAll(".lang-switch button").forEach(b => b.addEventListener("click", () => setLang(b.dataset.lang)));
   }
 

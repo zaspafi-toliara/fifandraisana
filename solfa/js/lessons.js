@@ -50,7 +50,7 @@ window.SF = window.SF || {};
         <tr><td>Dô dia F</td><td>F</td><td>G</td><td>A</td><td>B♭</td><td>C</td><td>D</td><td>E</td></tr>
         <tr><td>Dô dia G</td><td>G</td><td>A</td><td>B</td><td>C</td><td>D</td><td>E</td><td>F♯</td></tr></table>
         <p>Ny <b>mesure</b> (2/4, 3/4, 4/4, 6/8) dia voasoratra eo akaikin'ny clef: io no milaza ny isan'ny <b>temps</b> isaky ny mesure (jereo ao amin'ny lesona Gadona).</p>
-        <p>Alohan'ny hihirana dia ataovy re foana ny clef: <span class="mono">d m s d' s m d</span>.</p>
+        <p>Alohan'ny hihirana dia ataovy re foana ny clef: <span class="mono">d m s d' d</span> (ny d farany lava kokoa).</p>
         <p><b>Henoy:</b> hira iray ihany amin'ny clef telo samy hafa — mitovy ny solfa, fa samy hafa ny haavony.</p>`,
       demo: [{ label: 'Dô dia C', key: 'C' }, { label: 'Dô dia F', key: 'F' }, { label: 'Dô dia G', key: 'G' }],
       gen: [], ex: []

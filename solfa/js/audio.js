@@ -98,10 +98,14 @@ window.SF = window.SF || {};
     return t - ctx.currentTime;
   }
 
-  /** The key "intro": d m s d' s m d, then a held d */
+  /** The key ("clef"): d m s d' one after another, then d held longer (no chord) */
   function playKey(doMidi, opts) {
-    const d = doMidi;
-    return seq([d, d + 4, d + 7, d + 12, [d, d + 4, d + 7]], 0.32, 0.02, opts);
+    ensure();
+    const d = doMidi, step = 0.34, held = 1.1;
+    let t = ctx.currentTime + 0.08;
+    [d, d + 4, d + 7, d + 12].forEach(m => { note(m, t, 0.32, opts); t += step; });
+    note(d, t, held, opts);
+    return t + held - ctx.currentTime;
   }
 
   /**
