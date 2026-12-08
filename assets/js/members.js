@@ -202,7 +202,8 @@
           if (x.id === "logout") return `<li><button class="more-item" id="logout">${inner}</button></li>`;
           return `<li><button class="more-item" data-tab="${x.id}">${inner}</button></li>`;
         }).join("")}
-      </ul>`;
+      </ul>
+      <p class="credit credit--app">${t("footer.credit")}</p>`;
   }
   function tabBarHTML() {
     const { t } = Z();
@@ -446,14 +447,33 @@
     tab = "home"; saveTab();
     message = msg || ""; render();
   }
+  // The task is shown as done at once; the Sheet is updated in the background
+  // (no full reload, which made it slow). If the Sheet refuses, the task comes back.
+  let taskErr = "";
+  function setTaskStatus(id, status, date) {
+    const upd = x => { if (String(x.id) === String(id)) { x.status = status; x.done_date = date; } };
+    (data.tasks || []).forEach(upd);
+    (data.goals || []).forEach(g => (g.steps || []).forEach(upd));
+  }
   async function markDone(id) {
-    busy = true; render();
+    const t = (data.tasks || []).find(x => String(x.id) === String(id))
+      || [].concat(...(data.goals || []).map(g => g.steps || [])).find(x => String(x.id) === String(id));
+    const before = t ? { status: t.status, done_date: t.done_date } : null;
+    const today = new Date().toISOString().slice(0, 10);
+    confirmTask = null;
+    setTaskStatus(id, "done", today); saveMe(); render();
+    const undo = msg => {
+      if (before) setTaskStatus(id, before.status, before.done_date);
+      saveMe(); taskErr = msg; render();
+      setTimeout(() => { taskErr = ""; render(); }, 6000);
+    };
+    if (!navigator.onLine) { undo("m.need_online"); return; }
     try {
       const r = await api("task_done", { task_id: id });
-      if (r.ok) await loadMe();
-      else if (r.error === "session_expired") return logout("m.session_expired");
-    } catch (e) { /* keep the list */ }
-    confirmTask = null; busy = false; render();
+      if (r.ok) return;
+      if (r.error === "session_expired") return logout("m.session_expired");
+      undo(r.error === "forbidden" ? "m.task_forbidden" : "m.error");
+    } catch (e) { undo("m.error"); }
   }
   async function changePhoto(file) {
     photoMsg = "";
@@ -518,6 +538,7 @@
     root.innerHTML = `
       ${data.sample ? `<p class="demo-note">${t("m.demo_hint")}</p>` : ""}
       ${topBarHTML()}
+      ${taskErr ? `<div class="alert alert--err">${t(taskErr)}</div>` : ""}
       ${data._stale ? `<p class="m-offline-note">📴 ${t("m.offline_data", { date: Z().esc(String(data._saved || "").slice(0, 16).replace("T", " ")) })}</p>` : ""}
       ${screenHTML()}
       ${tabBarHTML()}
@@ -598,6 +619,7 @@
         <p class="hint">${t("m.forgot")}</p>
         ${demo ? `<p class="demo-note">${t("m.demo_hint")}</p>` : ""}
         ${appLinkHTML()}
+        <p class="credit credit--app">${t("footer.credit")}</p>
       </div>`;
   }
   // "Download the Android app" (not shown inside the app itself, nor on iPhone)

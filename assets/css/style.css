@@ -983,3 +983,8 @@ html[data-theme="dark"] .note-box { background: #3a3220; color: #f3dfa6; }
 .dash-hero .btn::after { content: " ›"; font-weight: 800; }
 .dash-hero .btn--gold { margin-right: 6px; }
 html[data-theme="dark"] .dash-hero .btn--outline-light { background: #eef2ff; color: #0d1b45; }
+
+/* "Namboarin'i Aroo Falinirina ho an'ny ZA SPaFi Toliara" */
+.credit { margin-top: 6px; font-size: .85rem; opacity: .85; }
+.credit--app { text-align: center; color: var(--muted); font-size: .85rem; margin: 18px 0 4px; }
+.credit--app::before { content: "🛠 "; }

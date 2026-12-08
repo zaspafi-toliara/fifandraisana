@@ -587,3 +587,6 @@ m.feesall_unpaid_only,Only those with unpaid months,Ireo mbola misy tsy voaloa i
 m.feesall_count,{n} members,Mpikambana {n},{n} membres,All fees (Birao)
 m.feesall_tap_hint,Tap an ID to see the name. Red number = unpaid months.,Tsindrio ny ID hahitana ny anarana. Isa mena = volana tsy voaloa.,Touchez un ID pour voir le nom. Chiffre rouge = mois impayés.,All fees (Birao)
 m.solfa,Learn sol-fa,Fianarana Solfa,Apprendre le solfège,Link to the sol-fa app
+m.need_online,No internet: the task was not marked as done. Try again when connected.,Tsy misy aterineto: tsy voamarika fa vita ilay asa. Andramo indray rehefa misy aterineto.,Pas d'internet : la tâche n'a pas été marquée comme faite. Réessayez une fois connecté.,Mark task done
+m.task_forbidden,You cannot mark this task as done.,Tsy azonao marihina fa vita ity asa ity.,Vous ne pouvez pas marquer cette tâche comme faite.,Mark task done
+footer.credit,Made by Aroo Falinirina for ZA SPaFi Toliara,Namboarin'i Aroo Falinirina ho an'ny ZA SPaFi Toliara,Réalisé par Aroo Falinirina pour ZA SPaFi Toliara,"Credit line (footer, members page, app)"

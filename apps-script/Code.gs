@@ -762,8 +762,8 @@ function taskDone_(m, b) {
   for (let i = 1; i < data.length; i++) {
     if (String(data[i][cId]) === String(b.task_id)) {
       if (!canEditTask_(m, data[i][cWho], true)) return { ok: false, error: "forbidden" };
-      sh.getRange(i + 1, cSt + 1).setValue("Vita");
-      sh.getRange(i + 1, cDone + 1).setValue(new Date());
+      if (cDone === cSt + 1) sh.getRange(i + 1, cSt + 1, 1, 2).setValues([["Vita", new Date()]]);   // one write
+      else { sh.getRange(i + 1, cSt + 1).setValue("Vita"); sh.getRange(i + 1, cDone + 1).setValue(new Date()); }
       return { ok: true };
     }
   }

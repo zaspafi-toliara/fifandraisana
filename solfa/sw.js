@@ -3,7 +3,7 @@
  * App files: served from the phone first (opens at once, even with no or weak internet), then refreshed
  *   quietly in the background; when a file has changed the page is told, and the next opening uses it.
  * Shared songs (hira/): new list fetched when the network answers quickly, otherwise the saved copy. */
-const VERSION = 'solfa-za-v3';
+const VERSION = 'solfa-za-v4';
 const CORE = [
   './', './index.html', './manifest.webmanifest', './css/style.css',
   './js/config.js', './js/auth.js', './js/music.js', './js/audio.js', './js/pitch.js', './js/staff.js', './js/lessons.js',

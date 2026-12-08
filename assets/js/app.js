@@ -216,7 +216,8 @@
             </ul>
           </div>
         </div>
-        <div class="footer-bottom">© ${new Date().getFullYear()} ZA SPaFi Toliara · <span data-i18n="footer.rights"></span></div>
+        <div class="footer-bottom">© ${new Date().getFullYear()} ZA SPaFi Toliara · <span data-i18n="footer.rights"></span>
+          <div class="credit" data-i18n="footer.credit"></div></div>
       </div>`;
     document.body.append(footer);
 

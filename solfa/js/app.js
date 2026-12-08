@@ -159,6 +159,7 @@ window.SF = window.SF || {};
         <div id="st-off" class="pill" style="white-space:normal">… mijery raha voatahiry ho an'ny offline</div>
         <button class="pri" onclick="SF.ui.closeModal()">Vita</button>
         <button class="small" id="st-reset">Fafao ny fandrosoana rehetra</button>
+        <p class="muted" style="text-align:center;font-size:13px;margin:4px 0 0">Namboarin'i Aroo Falinirina ho an'ny ZA SPaFi Toliara</p>
       </div>`, sh => {
       const bind = (id, k, conv, show) => {
         const el = $(id, sh);
