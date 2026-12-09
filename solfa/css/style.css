@@ -295,3 +295,10 @@ body.can-write nav.bottom a.writer-only { display: block !important; }
 /* choice of sound (piano / organ / choir) in the play options */
 .kseg { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .kseg button.on { background: var(--pri); color: #fff; border-color: var(--pri); }
+
+/* Per-line play/stop button (sticky left of each line) */
+.klab .klinep { width: 100%; min-width: 0; padding: 4px 0; font-size: 14px; line-height: 1; border-radius: 6px; background: #eaf3ea; color: #1e7b34; border: 1px solid #b9d9bf; }
+.klab .klinep.on { background: #fdecea; color: #c0392b; border-color: #f0b8b0; }
+.ksys.kro .klab .klinep { font-size: 12px; padding: 3px 0; }
+.kc .klab .klinep { font-size: 11px; padding: 3px 0; }
+@media print { .klab .klinep { display: none; } }

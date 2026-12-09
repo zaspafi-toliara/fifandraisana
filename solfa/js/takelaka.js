@@ -252,7 +252,7 @@ window.SF = window.SF || {};
     playBtn();
   }
   function stop() { userStop = true; pnGuide(null); if (ctrl) { const c = ctrl; ctrl = null; c.stop(); } setActive(-1, -1); playBtn(); }
-  function playBtn() { const b = el && U.$('#k-play', el); if (b) b.textContent = ctrl ? '▶ Averina' : '▶ Alefa'; const q = el && U.$('#pn-play', el); if (q) q.textContent = ctrl ? '■' : '▶'; }
+  function playBtn() { const b = el && U.$('#k-play', el); if (b) b.textContent = ctrl ? '▶ Averina' : '▶ Alefa'; const q = el && U.$('#pn-play', el); if (q) q.textContent = ctrl ? '■' : '▶'; if (el) U.$$('[data-lineplay]', el).forEach(x => { x.textContent = ctrl ? '■' : '▶'; x.classList.toggle('on', !!ctrl); }); }
   function setActive(mi, bi) {
     if (mi === actM && bi === actB) return;
     if (mi !== actM) {
@@ -486,7 +486,7 @@ window.SF = window.SF || {};
     if (!ro) { const ch = U.$('#k-chips', el); if (ch) ch.innerHTML = chips(); }
     let h = `<div class="khead"><span class="kmood">${U.esc(sh.mood)}</span><span class="ktit"><b>${U.esc(sh.title)}</b><small>Dô dia ${M.keyLabel(sh.key)} · ${sh.ts}</small></span><span class="kauth">${U.esc(sh.author)}</span></div>`;
     for (let s = 0; s < n; s += per) {
-      h += `<div class="ksys${ro ? ' kro' : ''}" style="grid-template-columns:${labW}px repeat(${per},minmax(min-content,1fr));--mw:${mw}px"><div class="klab"></div>`;
+      h += `<div class="ksys${ro ? ' kro' : ''}" style="grid-template-columns:${labW}px repeat(${per},minmax(min-content,1fr));--mw:${mw}px"><div class="klab"><button class="small klinep noprint" data-lineplay="${s}" title="Alefa avy eto / Ajanony">${ctrl ? '■' : '▶'}</button></div>`;
       const msys = sh.measures.slice(s, s + per);
       const rowsHere = ro ? ROWS_ALL.filter(r => r.v ? msys.some(m => !isEmpty(m[r.v])) : msys.some(m => !isEmpty(m[r.l])))
         : C ? rowsEdit().filter(rowVisible) : rowsEdit();
@@ -1022,7 +1022,7 @@ window.SF = window.SF || {};
     $('#k-per').onchange = e => { if (compact()) SF.store.set('compactPer', +e.target.value); else { sh.per = +e.target.value; savePrefs(); } score(); };
     $('#k-compact').onchange = e => { SF.store.set('compactView', e.target.checked); stop(); readerPage(); };
     mixer(); bindMixer(); score();
-    $('#k-score').onclick = e => { const b = e.target.closest('[data-play]'); if (b) { $('#k-from').value = +b.dataset.play + 1; play(); } };
+    $('#k-score').onclick = e => { const lp = e.target.closest('[data-lineplay]'); if (lp) { if (ctrl) stop(); else { $('#k-from').value = +lp.dataset.lineplay + 1; play(); } return; } const b = e.target.closest('[data-play]'); if (b) { $('#k-from').value = +b.dataset.play + 1; play(); } };
   }
 
   // ---------- 🎹 piano: 2 octaves labelled in sol-fa, sounding in the song's key ----------
@@ -1731,6 +1731,7 @@ window.SF = window.SF || {};
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.mk != null) { markDialog(+b.dataset.mk); return; }
       if (b.dataset.mm != null) { measureMenu(+b.dataset.mm); return; }
+      if (b.dataset.lineplay != null) { if (ctrl) stop(); else { $('#k-from').value = +b.dataset.lineplay + 1; play(); } return; }
       if (b.dataset.play != null) { $('#k-from').value = +b.dataset.play + 1; play(); }
       else if (b.dataset.ins != null) { stop(); sh.measures.splice(+b.dataset.ins + 1, 0, blank(nB())); score(); save(); }
       else if (b.dataset.del != null) {
