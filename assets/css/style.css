@@ -826,8 +826,14 @@ body.has-tabbar main > .section { padding-top: 16px; }
 .is-late { color: var(--red); font-weight: 600; }
 
 /* "Download the Android app" on the members' login card */
-.app-dl { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 14px; border: 1.5px dashed var(--green);
-  border-radius: 14px; text-decoration: none; color: var(--navy-dark); text-align: left; background: #f3faf6; }
+.app-dl { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 14px; border: 2px solid var(--green);
+  border-radius: 14px; text-decoration: none; color: var(--navy-dark); text-align: left; background: #f3faf6;
+  box-shadow: 0 3px 10px rgba(30, 123, 72, .18); cursor: pointer; transition: transform .15s, box-shadow .15s; }
+.app-dl:hover, .app-dl:active { transform: translateY(-1px); box-shadow: 0 5px 14px rgba(30, 123, 72, .28); }
+.app-dl__cta { align-self: flex-start; margin-top: 8px; padding: 8px 16px; border-radius: 999px; background: var(--green); color: #fff;
+  font-weight: 700; font-size: .95rem; animation: appdl-pulse 2.2s ease-in-out infinite; }
+@keyframes appdl-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(30, 123, 72, .45); } 50% { box-shadow: 0 0 0 7px rgba(30, 123, 72, 0); } }
+@media (prefers-reduced-motion: reduce) { .app-dl__cta { animation: none; } }
 .app-dl > span:last-child { display: flex; flex-direction: column; gap: 2px; }
 .app-dl__ico { font-size: 1.8rem; }
 
@@ -929,6 +935,7 @@ html[data-theme="dark"] .site-footer { background: #090d16; }
 html[data-theme="dark"] .idcard, html[data-theme="dark"] .mlabel { --navy-dark: #10245a; --navy: #1d3a8c; --ink: #18203a; --muted: #5f6880; }
 html[data-theme="dark"] .fee-note, html[data-theme="dark"] .comm-group__title { background: var(--tint); }
 html[data-theme="dark"] .app-dl { background: #16352a; }
+html[data-theme="dark"] .app-dl__cta { color: #0d2a1f; }
 html[data-theme="dark"] .hero__logo, html[data-theme="dark"] .footer-brand img { background: #fff; }
 html[data-theme="dark"] .dash-hero__date { color: rgba(255, 255, 255, .75); }
 html[data-theme="dark"] .dash-avatar__img, html[data-theme="dark"] .dash-avatar__img span { color: #1d3a8c; }

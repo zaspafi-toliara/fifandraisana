@@ -629,7 +629,7 @@
     if (!url || IN_APP || /iPhone|iPad|iPod/.test(navigator.userAgent)) return "";
     const { t, esc } = Z();
     return `<a class="app-dl" href="${esc(url)}" rel="noopener">
-      <span class="app-dl__ico">📱</span><span><strong>${t("m.app_dl")}</strong><span class="muted small">${t("m.app_dl_hint")}</span></span></a>`;
+      <span class="app-dl__ico">📱</span><span><strong>${t("m.app_dl")}</strong><span class="muted small">${t("m.app_dl_hint")}</span><span class="app-dl__cta">${t("m.app_dl_cta")}</span></span></a>`;
   }
 
   /* ---------- profile panel ---------- */

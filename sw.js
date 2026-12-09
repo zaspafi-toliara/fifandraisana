@@ -5,7 +5,7 @@
    - Pages, CSS, JS, texts: downloaded fresh when the connection is good; if
      the network is slow (more than 4 s) or off, the saved copy is shown.
    - Apps Script (the Sheet) is never cached here. */
-const CACHE = "zaspafi-v19";
+const CACHE = "zaspafi-v20";
 // Change the number above when you replace a photo or logo with the same name.
 const SHELL = [
   // public pages; the staff files are listed in STAFF below
