@@ -102,7 +102,9 @@
         if (b.phone) demoData.member.phone = b.phone;
         if (b.name) demoData.member.name = b.name;
         if (b.birth) demoData.member.birth = b.birth;
-        return { ok: true, member: { name: demoData.member.name, phone: demoData.member.phone || "", birth: demoData.member.birth || "" } };
+        ["gender", "voice", "home", "origin"].forEach(k => { if (b[k]) demoData.member[k] = b[k]; });
+        const dm = demoData.member;
+        return { ok: true, member: { name: dm.name, phone: dm.phone || "", birth: dm.birth || "", gender: dm.gender || "", voice: dm.voice || "", home: dm.home || "", origin: dm.origin || "" } };
       }
       case "broadcast": {
         if (b.kind === "hafa") {
@@ -233,13 +235,13 @@
       case "attall": if (m.is_office) return `${back}<section class="m-sec">${attendanceAllHTML()}</section>`; break;
     }
     tab = "home";
-    return `${heroHTML()}${homeInboxHTML()}${tilesHTML()}${homeGoalsHTML()}${homeTasksHTML()}`;
+    return `${heroHTML()}${birthdayHTML()}${homeInboxHTML()}${tilesHTML()}${homeGoalsHTML()}${homeTasksHTML()}`;
   }
 
   /* ---------- messages (Hafatra) ----------
      Every SMS / app notification sent to the member is kept in the Sheet
      (tab "Hafatra"); here the member reads and deletes them. */
-  const KIND_ICO = { fivoriana: "📅", hamonjy: "⛪", hafa: "📢", asa: "✅", fitaovana: "🧰" };
+  const KIND_ICO = { fivoriana: "📅", hamonjy: "⛪", hafa: "📢", asa: "✅", fitaovana: "🧰", tsingerintaona: "🎂" };
   let openMsg = null;          // message shown in full
   let delMsg = null;           // message waiting for "delete?" confirmation ("read" = all read ones)
   function msgs() { return (data && data.messages) || []; }
@@ -294,6 +296,21 @@
       </div>
       <ul class="msgs">${list.map(x => msgHTML(x)).join("")}</ul>`;
   }
+  /* Birthday greeting on the member's home screen (the SMS / notification come from the server) */
+  function birthdayHTML() {
+    const { t, esc } = Z();
+    const b = data.member && data.member.birth;
+    if (!b) return "";
+    const now = new Date(), y = now.getFullYear();
+    let md = b.slice(5, 10);
+    const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+    if (md === "02-29" && !leap) md = "02-28";
+    const today = ("0" + (now.getMonth() + 1)).slice(-2) + "-" + ("0" + now.getDate()).slice(-2);
+    if (md !== today) return "";
+    return `<div class="card bday"><span class="bday__ico">🎂</span><div><strong>${t("m.bday_title", { name: esc(data.member.name) })}</strong>
+      <p>${t("m.bday_text")}</p></div></div>`;
+  }
+
   function homeInboxHTML() {
     const { t } = Z();
     const fresh = msgs().filter(x => !x.read);
@@ -657,17 +674,29 @@
           <dt>${t("m.info_name")}</dt><dd>${esc(m.name)}</dd>
           <dt>${t("m.info_phone")}</dt><dd>${m.phone ? esc(m.phone) : `<span class="muted">${t("m.info_none")}</span>`}</dd>
           <dt>${t("m.info_birth")}</dt><dd>${m.birth ? fmtDate(m.birth) : `<span class="muted">${t("m.info_none")}</span>`}</dd>
+          ${[["gender", "m.info_gender"], ["voice", "m.info_voice"], ["home", "m.info_home"], ["origin", "m.info_origin"]].map(([k, key]) =>
+            `<dt>${t(key)}</dt><dd>${m[k] ? esc(m[k]) : `<span class="muted">${t("m.info_none")}</span>`}</dd>`).join("")}
+          <dt>${t("m.info_joined")}</dt><dd>${m.joined ? fmtDate(m.joined) : `<span class="muted">${t("m.info_none")}</span>`}</dd>
         </dl>
         ${infoMsg === "m.info_saved" ? `<div class="alert alert--ok">${t(infoMsg)}</div>` : ""}
         <button class="btn btn--outline btn--small" data-info="edit">✎ ${t("m.info_edit")}</button>
       </div>`;
     const today = new Date().toISOString().slice(0, 10);
+    const ch = Object.assign({ genders: ["Lahy", "Vavy"], voices: ["Voalohany", "Faharoa", "Fahatelo", "Beso"] }, data.choices || {});
+    const optSelect = (name, opts, cur) => `<select name="${name}"><option value="">–</option>${opts.map(o =>
+      `<option value="${esc(o)}"${o === (cur || "") ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
     return `
       <form class="card form my-info" id="f-info">
         <h3>${t("m.info_title")}</h3>
         <div><label>${t("m.info_name")}</label><input name="name" maxlength="120" value="${esc(m.name || "")}" autocomplete="name"></div>
         <div><label>${t("m.info_phone")}</label><input name="phone" type="tel" inputmode="tel" value="${esc(m.phone || "")}" placeholder="034 00 000 00"></div>
         <div><label>${t("m.info_birth")}</label><input name="birth" type="date" max="${today}" value="${esc(m.birth || "")}"></div>
+        <div class="row">
+          <div><label>${t("m.info_gender")}</label>${optSelect("gender", ch.genders, m.gender)}</div>
+          <div><label>${t("m.info_voice")}</label>${optSelect("voice", ch.voices, m.voice)}</div>
+        </div>
+        <div><label>${t("m.info_home")}</label><input name="home" maxlength="120" value="${esc(m.home || "")}"></div>
+        <div><label>${t("m.info_origin")}</label><input name="origin" maxlength="120" value="${esc(m.origin || "")}"></div>
         <p class="hint">${t("m.info_hint")}</p>
         ${infoMsg && infoMsg !== "m.info_saved" ? `<div class="alert alert--err">${t(infoMsg)}</div>` : ""}
         <div class="inline"><button class="btn btn--gold btn--small" type="submit" ${busy ? "disabled" : ""}>${t("e.save")}</button>
@@ -678,13 +707,15 @@
     const phone = f.elements.phone.value.trim(), birth = f.elements.birth.value;
     const name = f.elements.name.value.replace(/\s+/g, " ").trim();
     const m = data.member;
-    if (phone === (m.phone || "") && birth === (m.birth || "") && name === (m.name || "")) { infoEdit = false; infoMsg = ""; render(); return; }
+    const extra = {}, EX = ["gender", "voice", "home", "origin"];
+    EX.forEach(k => { const v = f.elements[k] ? f.elements[k].value.replace(/\s+/g, " ").trim() : ""; if (v && v !== (m[k] || "")) extra[k] = v; });
+    if (phone === (m.phone || "") && birth === (m.birth || "") && name === (m.name || "") && !Object.keys(extra).length) { infoEdit = false; infoMsg = ""; render(); return; }
     if (name.length < 3) { infoMsg = "err.bad_name"; render(); return; }
     if (phone && phone.replace(/\D/g, "").length < 9) { infoMsg = "err.bad_phone"; render(); return; }
     busy = true; infoMsg = ""; render();
     try {
       const r = await api("my_info", { name: name !== (m.name || "") ? name : "",
-        phone: phone !== (m.phone || "") ? phone : "", birth: birth !== (m.birth || "") ? birth : "" });
+        phone: phone !== (m.phone || "") ? phone : "", birth: birth !== (m.birth || "") ? birth : "", ...extra });
       if (r.ok) { Object.assign(data.member, r.member || {}); infoEdit = false; infoMsg = "m.info_saved"; }
       else if (r.error === "session_expired") { busy = false; return logout("m.session_expired"); }
       else infoMsg = { bad_phone: "err.bad_phone", bad_date: "err.bad_date", bad_name: "err.bad_name", missing_fields: "err.missing_fields" }[r.error] || "m.error";

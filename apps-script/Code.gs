@@ -19,8 +19,9 @@ const S = {
   members: {
     name: "Mpikambana",
     headers: ["ID", "Anarana feno", "Daty nahaterahana", "Finday", "Vaomiera", "Birao",
-              "Andraikitra Birao", "Daty niditra", "Sata", "Zo", "PIN", "Sary", "Sokajy"],
-    widths:  [80, 220, 130, 130, 150, 70, 170, 110, 110, 130, 70, 160, 110]
+              "Andraikitra Birao", "Daty niditra", "Sata", "Zo", "PIN", "Sary", "Sokajy",
+              "Lahy/Vavy", "Feo", "Fonenana", "Fileovana niaviana", "SMS fidirana"],
+    widths:  [80, 220, 130, 130, 150, 70, 170, 110, 110, 130, 70, 160, 110, 90, 110, 180, 180, 130]
   },
   fees: {
     name: "Latsakemboka",
@@ -118,7 +119,9 @@ const V = {
   txType: ["Miditra", "Mivoaka"],
   donationStatus: ["Miandry", "Voamarina", "Nolavina"],
   taskStatus: ["Hatao", "Eo am-panatanterahana", "Vita"],
-  operators: ["MVola", "Orange Money", "Airtel Money", "Hafa"]
+  operators: ["MVola", "Orange Money", "Airtel Money", "Hafa"],
+  genders: ["Lahy", "Vavy"],
+  voices: ["Voalohany", "Faharoa", "Fahatelo", "Beso"]
 };
 const TASK_CODE = { "Hatao": "todo", "Eo am-panatanterahana": "in_progress", "Vita": "done" };
 
@@ -133,7 +136,9 @@ const DEFAULT_SETTINGS = [
   ["Fahatarana azo leferina (minitra)", 10, "Minitra azo leferina aorian'ny ora fiandohana"],
   ["Fifandraisana mandray fanasana (ID)", "", "ID an'ilay mpikambana amin'ny Vaomiera Fifandraisana handray SMS isaky ny fanasana vaovao (oh: ZA-005)"],
   ["Mailaka fikambanana", "zaspafi.toliara601@gmail.com", "Adiresy handefasana mailaka isaky ny fanasana vaovao"],
-  ["Rohy tranonkala", "", "Adiresin'ny tranonkala (oh: https://edu-aroo.github.io/fifandraisana/) – ampiasaina amin'ny SMS fandraisana mpikambana vaovao"]
+  ["Rohy tranonkala", "", "Adiresin'ny tranonkala (oh: https://edu-aroo.github.io/fifandraisana/) – ampiasaina amin'ny SMS fandraisana mpikambana vaovao"],
+  ["Hafatra tsingerintaona", "Arahaba tratry ny taona, {anarana}! Ny ZA SPaFi Toliara rehetra dia mirary anao ho tahin'Andriamanitra, ho salama tsara ary ho feno fifaliana amin'ity taona vaovao iainanao ity.",
+   "Hafatra alefa (SMS + app) amin'ny andro nahaterahan'ny mpikambana. {anarana} = anarany feno. Avelao ho foana raha tsy handefa."]
 ];
 /* Fee year of the association: October → August (no fee in September) */
 const FEE_MONTHS = [10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8];
@@ -169,6 +174,7 @@ function onOpen() {
     .addItem("SMS: andramo (alefa SMS iray)", "smsTest")
     .addItem("SMS: alefaso isan'andro ny fampahatsiahivana", "installReminderTrigger")
     .addItem("SMS: ajanony ny fampahatsiahivana", "removeReminderTrigger")
+    .addItem("SMS: alefaso ny ID sy PIN (mpikambana voarakitra ao amin'ny Sheet)", "smsSendAccounts")
     .addSeparator()
     .addItem("App: ampidiro ny lakile Firebase", "pushSetCredentials")
     .addItem("App: andramo (notification iray)", "pushTest")
@@ -211,7 +217,9 @@ function setup() {
   dd("members", "Sata", V.memberStatus);
   dd("members", "Zo", V.rights);
   dd("members", "Sokajy", V.feeCategory);
-  dateCol("members", "Daty nahaterahana"); dateCol("members", "Daty niditra");
+  dd("members", "Lahy/Vavy", V.genders);
+  dd("members", "Feo", V.voices);
+  dateCol("members", "Daty nahaterahana"); dateCol("members", "Daty niditra"); dateCol("members", "SMS fidirana");
   textCol("members", "Finday"); textCol("members", "PIN");
 
   dateCol("fees", "Daty naloa"); textCol("fees", "Volana"); dd("fees", "Sata", V.txStatus);
@@ -313,8 +321,10 @@ function doPost(e) {
       case "staff_lists": return json_(withMember_(body, staffLists_));
       case "sync":        return json_(withMember_(body, sync_));
       case "my_info":     return json_(withMember_(body, (m, b) => {
-                            const res = memberInfo_(m, String(m["ID"]).trim(), { name: b.name, phone: b.phone, birth: b.birth }, "my_info", "self");
-                            return res.ok ? Object.assign(res, { member: { name: res.name, phone: res.phone, birth: res.birth } }) : res;
+                            const res = memberInfo_(m, String(m["ID"]).trim(), { name: b.name, phone: b.phone, birth: b.birth,
+                              gender: b.gender, voice: b.voice, home: b.home, origin: b.origin }, "my_info", "self");
+                            return res.ok ? Object.assign(res, { member: { name: res.name, phone: res.phone, birth: res.birth,
+                              gender: res.gender, voice: res.voice, home: res.home, origin: res.origin } }) : res;
                           }));
       case "my_photo":    return json_(withMember_(body, (m, b) => {
                             const id = savePhoto_(m["ID"], b.image);
@@ -584,7 +594,10 @@ function me_(m) {
     ok: true,
     member: { id: m["ID"], name: m["Anarana feno"], commission: m["Vaomiera"], office_role: m["Andraikitra Birao"] || "",
               phone: String(m["Finday"] || "").replace(/^'/, ""), birth: iso_(m["Daty nahaterahana"]),
-              is_office: isOffice_(m), can: rights_(m), photo: String(m["Sary"] || "") },
+              is_office: isOffice_(m), can: rights_(m), photo: String(m["Sary"] || ""),
+              gender: m["Lahy/Vavy"] || "", voice: m["Feo"] || "", home: m["Fonenana"] || "", origin: m["Fileovana niaviana"] || "",
+              joined: joinedText_(m["Daty niditra"]) },
+    choices: { genders: V.genders, voices: V.voices },
     fees: { year: fy.label, monthly_amount: feeFor_(m, set), category: m["Sokajy"] || "", months },
     attendance: attendanceStats_(m["ID"], att),
     meeting: { start: set.meetingStart, tolerance: set.tolerance || 0 },
@@ -611,7 +624,7 @@ function me_(m) {
 
 function feeMonths_(m, feeRows, fy, set) {
   const now = new Date();
-  const joined = m["Daty niditra"] instanceof Date ? m["Daty niditra"] : null;
+  const joined = joinedDate_(m["Daty niditra"]);
   const mine = feeRows.filter(f => String(f["ID mpikambana"]) === String(m["ID"]));
   return fy.keys.map(key => {
     const y = Number(key.slice(0, 4)), mo = Number(key.slice(5, 7));
@@ -802,6 +815,8 @@ function settings_() {
     inviteContact: String(map["Fifandraisana mandray fanasana (ID)"] || "").trim(),
     assocEmail: String(map["Mailaka fikambanana"] || "").trim(),
     siteUrl: String(map["Rohy tranonkala"] || "").trim(),
+    birthdayText: map["Hafatra tsingerintaona"] === undefined ? DEFAULT_SETTINGS.find(d => d[0] === "Hafatra tsingerintaona")[1]
+                                                              : String(map["Hafatra tsingerintaona"] || "").trim(),
     tolerance: num_(map["Fahatarana azo leferina (minitra)"])
   };
 }
@@ -837,6 +852,33 @@ function iso_(v) {
   if (v instanceof Date) return Utilities.formatDate(v, TZ, "yyyy-MM-dd");
   return v ? String(v).slice(0, 10) : "";
 }
+/* "Daty niditra" may be a full date, a month ("2015-03") or a year only ("2015").
+   joinedText_ → "2015" | "2015-03" | "2015-03-14"; joinedDate_ → first day of that period (for the fees). */
+function joinedText_(v) {
+  if (v instanceof Date) {
+    const serial = Math.round((v - new Date(1899, 11, 30)) / 86400000);
+    if (v.getFullYear() < 1910 && serial >= 1930 && serial <= 2100) return String(serial);  // "2015" typed in a date cell
+    return Utilities.formatDate(v, TZ, "yyyy-MM-dd");
+  }
+  if (typeof v === "number") return v >= 1930 && v <= 2100 ? String(Math.round(v)) : "";
+  const s = String(v || "").trim().replace(/^'/, "");
+  let m;
+  if ((m = s.match(/^(\d{4})$/))) return m[1];
+  if ((m = s.match(/^(\d{4})-(\d{1,2})$/))) return m[1] + "-" + ("0" + m[2]).slice(-2);
+  if ((m = s.match(/^(\d{1,2})\/(\d{4})$/))) return m[2] + "-" + ("0" + m[1]).slice(-2);
+  if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) return m[0];
+  if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))) return m[3] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[1]).slice(-2);
+  return "";
+}
+function joinedDate_(v) {
+  const t = joinedText_(v);
+  if (!t) return null;
+  const p = t.split("-").map(Number);
+  return new Date(p[0], (p[1] || 1) - 1, p[2] || 1);
+}
+/* Value written in the sheet: a real date when complete, text otherwise (so Sheets does not turn it into a date) */
+function joinedCell_(t) { return /^\d{4}-\d{2}-\d{2}$/.test(t) ? dateFrom_(t) : "'" + t; }
+
 function monthKey_(v) {
   if (v instanceof Date) return Utilities.formatDate(v, TZ, "yyyy-MM");
   return String(v || "").trim().replace(/^'/, "").slice(0, 7);
@@ -877,15 +919,18 @@ function staffLists_(m) {
     me: { id: m["ID"], name: m["Anarana feno"], can: r },
     year: feeYear_(now).label,
     fee_months: feeYear_(now).keys,
-    members: members.map(x => Object.assign(r.members_edit ? { phone: String(x["Finday"] || "").replace(/^'/, ""), birth: iso_(x["Daty nahaterahana"]) } : {},
+    members: members.map(x => Object.assign(r.members_edit ? { phone: String(x["Finday"] || "").replace(/^'/, ""), birth: iso_(x["Daty nahaterahana"]),
+                                                  gender: x["Lahy/Vavy"] || "", voice: x["Feo"] || "", home: x["Fonenana"] || "",
+                                                  origin: x["Fileovana niaviana"] || "" } : {},
                                r.members_admin ? { birao: x["Birao"] || "Tsia", status: x["Sata"] || "Mavitrika", right: x["Zo"] || "Mpikambana",
-                                                   joined: iso_(x["Daty niditra"]) } : {},
+                                                   joined: joinedText_(x["Daty niditra"]) } : {},
                                { id: String(x["ID"]), name: x["Anarana feno"], commission: x["Vaomiera"] || "",
                                  role: x["Andraikitra Birao"] || "", photo: String(x["Sary"] || ""),
                                  category: x["Sokajy"] || "", fee: feeFor_(x, set),
                                  paid: paid[String(x["ID"])] || [] })),
     materials,
-    choices: { commissions: V.commissions, office_roles: V.officeRoles, rights: V.rights, statuses: V.memberStatus, categories: V.feeCategory },
+    choices: { commissions: V.commissions, office_roles: V.officeRoles, rights: V.rights, statuses: V.memberStatus, categories: V.feeCategory,
+               genders: V.genders, voices: V.voices },
     wallets: walletState_().wallets.filter(w => w.active).map(w => ({ id: w.id, name: w.name, balance: w.balance }))
   };
   if (r.confirm) {
@@ -1153,6 +1198,7 @@ function removeReminderTrigger(silent) {
 
 /* Runs every day: N days before the deadline, on the day, and the day after (if not done) */
 function sendReminders() {
+  try { sendBirthdays_(); } catch (e) { console.error("birthdays", e); }
   const set = settings_();
   const members = rows_("members").filter(x => x["ID"] && x["Sata"] !== "Tsy mavitrika");
   const sent = {};
@@ -1197,6 +1243,101 @@ function sendReminders() {
     count += phones.length;
     if (!res.ok && phones.length) console.error("SMS failed for task " + t["ID"] + ": " + res.error);
   });
+}
+
+/* ==========================================================================
+   Birthdays: run every morning with sendReminders (same daily trigger).
+   SMS + app inbox + notification to the member, once per year (journal "bday|ID|year").
+   Born on 29 February: wished on 28 February in other years.
+   ========================================================================== */
+function sendBirthdays_() {
+  const text0 = settings_().birthdayText;
+  if (!text0) return 0;
+  const now = new Date();
+  const md = Utilities.formatDate(now, TZ, "MM-dd"), year = Utilities.formatDate(now, TZ, "yyyy");
+  const leap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  const sent = {};
+  rows_("log").forEach(l => { if (String(l["op_id"]).indexOf("bday|") === 0) sent[l["op_id"]] = true; });
+  const logSh = sheet_("log");
+  let n = 0;
+  rows_("members").forEach(x => {
+    if (!x["ID"] || x["Sata"] === "Tsy mavitrika" || !(x["Daty nahaterahana"] instanceof Date)) return;
+    let bmd = Utilities.formatDate(x["Daty nahaterahana"], TZ, "MM-dd");
+    if (bmd === "02-29" && !leap(Number(year))) bmd = "02-28";
+    if (bmd !== md) return;
+    const key = "bday|" + x["ID"] + "|" + year;
+    if (sent[key]) return;
+    const text = String(text0).replace(/\{anarana\}/g, String(x["Anarana feno"] || "").trim());
+    const phone = String(x["Finday"] || "");
+    const res = phone && phoneIntl_(phone) ? smsSend_([phone], "ZA SPaFi Toliara: " + text) : { ok: false, error: "no_phone" };
+    inbox_([String(x["ID"])], "tsingerintaona", text);
+    const pushed = pushToMembers_([String(x["ID"])], "🎂 " + text);
+    logSh.appendRow([new Date(), res.ok ? "SMS" : "Hafatra", "birthday", x["ID"] + " " + x["Anarana feno"] + (res.ok ? "" : " (" + res.error + ")") + (pushed ? " (+app)" : ""), key]);
+    n++;
+  });
+  return n;
+}
+
+/* ==========================================================================
+   Account SMS for members typed directly in the Sheet (old members)
+   Menu ZA SPaFi > SMS: alefaso ny ID sy PIN …
+   Sends to every active member who has a phone number and whose "SMS fidirana"
+   cell is empty: their ID, PIN and the link. The date is then written in
+   "SMS fidirana" (empty the cell to send again). Members added from the app
+   get the "Tongasoa …" SMS instead (addMember_).
+   ========================================================================== */
+const ACCOUNT_SMS_MAX = 80;   // per run (Apps Script time limit); run again for the rest
+
+function accountSmsText_(name, id, pin, url) {
+  return "Voarakitra soa aman-tsara ato amin'ny application ZA SPaFi Toliara ny anaranao, " + String(name).trim().slice(0, 60) + ". " +
+         "Ity ny rohy raha hiditra amin'ny kaontinao ZA SPaFi ianao: " + url + "\n" +
+         "Kaonty ID: " + id + ", kaody PIN (aza zaraina): " + pin;
+}
+
+function markAccountSms_(rowNo) {
+  if (!rowNo) return;
+  const sh = sheet_("members");
+  const c = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String).indexOf("SMS fidirana");
+  if (c >= 0) sh.getRange(rowNo, c + 1).setValue(new Date());
+}
+
+function smsSendAccounts() {
+  const ui = SpreadsheetApp.getUi();
+  const url = membersUrl_("");
+  if (!url) { ui.alert("Fenoy aloha ny \"Rohy tranonkala\" ao amin'ny takelaka Fikirana (oh: https://zaspafi-toliara.github.io/fifandraisana/)."); return; }
+  fillIdsAndPins();
+  const sh = sheet_("members");
+  const data = sh.getDataRange().getValues(); const h = data[0].map(String);
+  const col = k => h.indexOf(k);
+  if (col("SMS fidirana") < 0) { ui.alert("Tsy misy ny tsanganana \"SMS fidirana\": alefaso aloha ny ZA SPaFi > Hamorona ny takelaka (setup)."); return; }
+  const done = {};
+  rows_("log").forEach(l => { if (/^smsw\|/.test(String(l["op_id"])) && / ok$/.test(String(l["Antsipiriany"] || ""))) done[String(l["op_id"]).slice(5)] = true; });
+  const todo = [];
+  for (let i = 1; i < data.length; i++) {
+    const r = data[i];
+    const id = String(r[col("ID")]).trim(), name = String(r[col("Anarana feno")]).trim(), pin = String(r[col("PIN")]).replace(/^'/, "").trim();
+    const phone = String(r[col("Finday")] || "");
+    if (!id || !name || !pin || r[col("Sata")] === "Tsy mavitrika") continue;
+    if (String(r[col("SMS fidirana")] || "").trim() || done[id]) continue;
+    if (!phoneIntl_(phone)) continue;
+    todo.push({ row: i + 1, id, name, pin, phone });
+  }
+  if (!todo.length) { ui.alert("Tsy misy SMS halefa: efa nandray avokoa ireo manana laharana finday (na tsy misy laharana)."); return; }
+  const batch = todo.slice(0, ACCOUNT_SMS_MAX);
+  const list = batch.slice(0, 15).map(x => x.id + " " + x.name).join("\n") + (batch.length > 15 ? "\n… sy " + (batch.length - 15) + " hafa" : "");
+  const ok = ui.alert("SMS ID sy PIN", batch.length + " mpikambana no handray SMS" + (todo.length > batch.length ? " (" + todo.length + " no tokony handray; avereno indray aorian'ity ho an'ny ambiny)" : "") +
+                      ":\n\n" + list + "\n\nOhatra:\n" + accountSmsText_(batch[0].name, batch[0].id, "••••", url) + "\n\nAlefa?", ui.ButtonSet.YES_NO);
+  if (ok !== ui.Button.YES) return;
+  const cSms = col("SMS fidirana") + 1, logSh = sheet_("log");
+  let sent = 0, failed = [];
+  batch.forEach(x => {
+    const res = smsSend_([x.phone], accountSmsText_(x.name, x.id, x.pin, url));
+    if (res.ok) { sh.getRange(x.row, cSms).setValue(new Date()); sent++; }
+    else failed.push(x.id + " (" + res.error + ")");
+    logSh.appendRow([new Date(), "Sheet", "sms_account", x.id + (res.ok ? " ok" : " " + res.error), "smsa|" + x.id + "|" + Utilities.getUuid().slice(0, 8)]);
+  });
+  ui.alert(sent + " SMS lasa." + (failed.length ? "\nTsy lasa: " + failed.slice(0, 10).join(", ") : "") +
+           (todo.length > batch.length ? "\nMbola misy " + (todo.length - batch.length) + ": avereno ny menu." : ""));
 }
 
 /* ==========================================================================
@@ -1663,8 +1804,10 @@ function addMember_(m, b) {
   const commission = V.commissions.indexOf(b.commission) >= 0 ? b.commission : "";
   const cat = V.feeCategory.indexOf(b.category) >= 0 ? b.category : "";
   if (!name || !commission || !cat) return { ok: false, error: "missing_fields" };   // phone is optional
+  const gender = V.genders.indexOf(b.gender) >= 0 ? b.gender : "", voice = V.voices.indexOf(b.voice) >= 0 ? b.voice : "";
+  const joinedT = /^\d{4}(-\d{2}(-\d{2})?)?$/.test(String(b.joined || "")) ? String(b.joined) : "";
   if (phone && !phoneIntl_(phone)) return { ok: false, error: "bad_phone" };
-  let id, pin;
+  let id, pin, rowNo = 0;
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const members = rows_("members");
@@ -1682,10 +1825,13 @@ function addMember_(m, b) {
     const row = h.map(k => ({
       "ID": id, "Anarana feno": safe_(name, 120), "Daty nahaterahana": b.birth ? dateFrom_(b.birth) : "",
       "Finday": phone ? "'" + phone.slice(0, 30) : "", "Vaomiera": commission, "Birao": "Tsia", "Andraikitra Birao": "",
-      "Daty niditra": b.joined ? dateFrom_(b.joined) : new Date(), "Sata": "Mavitrika", "Zo": "Mpikambana",
-      "PIN": "'" + pin, "Sary": "", "Sokajy": cat
+      "Daty niditra": joinedT ? joinedCell_(joinedT) : new Date(), "Sata": "Mavitrika", "Zo": "Mpikambana",
+      "PIN": "'" + pin, "Sary": "", "Sokajy": cat,
+      "Lahy/Vavy": gender, "Feo": voice, "Fonenana": safe_(String(b.home || "").trim(), 120),
+      "Fileovana niaviana": safe_(String(b.origin || "").trim(), 120)
     })[k] ?? "");
     sh.appendRow(row);
+    rowNo = sh.getLastRow();
     sheet_("log").appendRow([new Date(), m["Anarana feno"], "new_member", id + " " + name, "mem|" + id]);
   } finally { lock.releaseLock(); }
 
@@ -1701,6 +1847,7 @@ function addMember_(m, b) {
     const res = smsSend_([phone], text);
     sms = res.ok ? "sent" : "failed";
     sheet_("log").appendRow([new Date(), m["Anarana feno"], "sms_welcome", id + (res.ok ? " ok" : " " + res.error), "smsw|" + id]);
+    if (res.ok) markAccountSms_(rowNo);
   }
   return { ok: true, id, pin, name, sms };
 }
@@ -1990,6 +2137,10 @@ const MEMBER_FIELDS = {
   name:        { col: "Anarana feno",       level: "self" },
   phone:       { col: "Finday",             level: "self" },
   birth:       { col: "Daty nahaterahana",  level: "self" },
+  gender:      { col: "Lahy/Vavy",          level: "self",   list: () => V.genders },
+  voice:       { col: "Feo",                level: "self",   list: () => V.voices },
+  home:        { col: "Fonenana",           level: "self" },
+  origin:      { col: "Fileovana niaviana", level: "self" },
   commission:  { col: "Vaomiera",           level: "office", list: () => V.commissions },
   category:    { col: "Sokajy",             level: "admin",  list: () => V.feeCategory },
   joined:      { col: "Daty niditra",       level: "admin" },
@@ -2021,10 +2172,12 @@ function memberInfo_(by, memberId, b, what, level) {
   if (ch.phone !== undefined && !phoneIntl_(ch.phone)) return { ok: false, error: "bad_phone" };
   for (const k of ["birth", "joined"]) {
     if (ch[k] === undefined) continue;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(ch[k])) return { ok: false, error: "bad_date" };
-    const d = dateFrom_(ch[k]);
-    if (d.getFullYear() < 1920 || d > new Date()) return { ok: false, error: "bad_date" };
+    const okFmt = k === "joined" ? /^\d{4}(-\d{2}(-\d{2})?)?$/ : /^\d{4}-\d{2}-\d{2}$/;
+    if (!okFmt.test(ch[k])) return { ok: false, error: "bad_date" };
+    const d = k === "joined" ? joinedDate_(ch[k]) : dateFrom_(ch[k]);
+    if (!d || d.getFullYear() < 1920 || d > new Date()) return { ok: false, error: "bad_date" };
   }
+  for (const k of ["home", "origin"]) if (ch[k] !== undefined && ch[k].length > 120) return { ok: false, error: "bad_value", field: k };
   // a Mpandrindra cannot remove their own right or deactivate themself (no lock-out)
   if (String(memberId).trim() === String(by["ID"]).trim() && ((ch.right && ch.right !== by["Zo"]) || ch.status === "Tsy mavitrika"))
     return { ok: false, error: "not_self" };
@@ -2042,20 +2195,22 @@ function memberInfo_(by, memberId, b, what, level) {
     const changes = [], out = {};
     Object.keys(ch).forEach(k => {
       const c = h.indexOf(MEMBER_FIELDS[k].col);
-      const old = k === "birth" || k === "joined" ? iso_(data[i][c]) : String(data[i][c] == null ? "" : data[i][c]).replace(/^'/, "");
+      const old = k === "birth" ? iso_(data[i][c]) : k === "joined" ? joinedText_(data[i][c]) : String(data[i][c] == null ? "" : data[i][c]).replace(/^'/, "");
       const val = ch[k];
       out[k] = val;
       if (old === val) return;
       let cell = val;
       if (k === "phone") cell = "'" + val.slice(0, 30);
-      else if (k === "birth" || k === "joined") cell = dateFrom_(val);
-      else if (k === "name") cell = safe_(val, 120);
+      else if (k === "birth") cell = dateFrom_(val);
+      else if (k === "joined") cell = joinedCell_(val);
+      else if (k === "name" || k === "home" || k === "origin") cell = safe_(val, 120);
       sh.getRange(i + 1, c + 1).setValue(cell);
       changes.push(MEMBER_FIELDS[k].col + ": " + (old || "–") + " → " + (val || "–"));
     });
     if (changes.length) sheet_("log").appendRow([new Date(), by["Anarana feno"], what, memberId + " · " + changes.join(" · ").slice(0, 400), "inf|" + Utilities.getUuid()]);
-    const now = {}; ["name", "phone", "birth"].forEach(k => {
+    const now = {}; ["name", "phone", "birth", "gender", "voice", "home", "origin"].forEach(k => {
       const c = h.indexOf(MEMBER_FIELDS[k].col);
+      if (c < 0) { now[k] = ""; return; }
       now[k] = out[k] !== undefined ? out[k] : (k === "birth" ? iso_(data[i][c]) : String(data[i][c] || "").replace(/^'/, ""));
     });
     return Object.assign({ ok: true, changed: changes.length }, now, out);

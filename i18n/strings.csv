@@ -494,6 +494,19 @@ m.info_hint,"Your phone number is used for the reminders and announcements by SM
 m.info_saved,Saved.,Voatahiry.,Enregistré.,
 err.bad_date,Please check the date.,Hamarino ny daty azafady.,Vérifiez la date.,
 m.info_name,Full name,Anarana feno,Nom complet,
+m.info_gender,Gender,Lahy/Vavy,Sexe,member details
+m.info_voice,Voice,Feo,Voix,member details
+m.info_home,Place of residence,Fonenana,Lieu de résidence,member details
+m.info_origin,Fileovana of origin,Fileovana niaviana,Fileovana d'origine,member details
+m.info_joined,Joined ZA SPaFi,Taona nidirana ZA SPaFi,Entrée à ZA SPaFi,member details
+m.kind_tsingerintaona,Happy birthday,Tsingerintaona nahaterahana,Joyeux anniversaire,member details
+m.bday_title,"Happy birthday, {name}!","Arahaba tratry ny taona, {name}!","Joyeux anniversaire, {name} !",member details
+m.bday_text,"All of ZA SPaFi Toliara wishes you God's blessing, good health and joy in this new year of your life.","Ny ZA SPaFi Toliara rehetra dia mirary anao ho tahin'Andriamanitra, ho salama tsara ary ho feno fifaliana amin'ity taona vaovao iainanao ity.","Toute la ZA SPaFi Toliara vous souhaite la bénédiction de Dieu, une bonne santé et beaucoup de joie pour cette nouvelle année de votre vie.",member details
+e.nm_more,More details (optional),Antsipiriany fanampiny (tsy voatery),Autres informations (facultatif),member details
+e.jp_kind,Precision of the date,Karazana daty,Précision de la date,member details
+e.jp_year,Year only,Taona ihany,Année seulement,member details
+e.jp_month,Month and year,Volana sy taona,Mois et année,member details
+e.jp_day,Exact date,Daty feno,Date exacte,member details
 e.info_title,Member details,Mombamomba ny mpikambana,Informations du membre,
 err.bad_name,Please enter the full name (at least 3 letters).,Ampidiro ny anarana feno (litera 3 farafahakeliny).,Saisissez le nom complet (au moins 3 lettres).,
 e.admin_title,Mpandrindra only,Ho an'ny Mpandrindra ihany,Mpandrindra uniquement,

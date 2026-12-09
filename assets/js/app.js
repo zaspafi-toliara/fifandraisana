@@ -42,6 +42,8 @@
   // "2026-11-08" -> "8 Novambra 2026" / "8 novembre 2026"
   function fmtDate(iso) {
     if (!iso) return "";
+    if (/^\d{4}$/.test(iso)) return iso;                                           // year only
+    if (/^\d{4}-\d{2}$/.test(iso)) return t("month." + Number(iso.slice(5))) + " " + iso.slice(0, 4);   // month and year
     const d = new Date(iso + (iso.length === 10 ? "T00:00:00" : ""));
     if (isNaN(d)) return iso;
     return d.getDate() + " " + t("month." + (d.getMonth() + 1)) + " " + d.getFullYear();

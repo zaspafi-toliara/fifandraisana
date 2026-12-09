@@ -310,3 +310,25 @@ Welcome SMS for new members now reads: "Tongasoa atao amin'ny fikambanana ZA SPa
 - Songs are added from the app (✍️ Fanoratana → 📢 Zarao ao amin'ny Hira). Do not edit the *Solfa* columns by hand.
 - Deleting a row removes the song for everyone (phones drop it at their next connection).
 - Who can write and share: right `solfa` = Vaomiera **Hira sy mozika**, Birao, Mpandrindra.
+
+### 5.21 Member details, ID/PIN SMS for members typed in the Sheet, birthdays
+
+- Paste the new `Code.gs` → **New version**, run **setup** once. The tab **Mpikambana** gets 5 new columns
+  at the end: **Lahy/Vavy** (Lahy, Vavy), **Feo** (Voalohany, Faharoa, Fahatelo, Beso), **Fonenana**,
+  **Fileovana niaviana**, **SMS fidirana**. The tab **Fikirana** gets **Hafatra tsingerintaona**.
+- **Daty niditra** may be a full date, a month or a year only. In the app, choose "Taona ihany",
+  "Volana sy taona" or "Daty feno". In the Sheet, type a year as `2015` or a month as `'2015-03`
+  (with the apostrophe, otherwise Sheets turns it into a date).
+- **ID and PIN SMS for members typed in the Sheet** (old members): fill the rows (name, phone, …),
+  then menu **ZA SPaFi → SMS: alefaso ny ID sy PIN …**. It gives an ID/PIN to rows without them, shows
+  who will receive the SMS and asks before sending. It sends "Voarakitra soa aman-tsara …" with the link,
+  ID and PIN to every active member with a phone number and an **empty SMS fidirana** cell, then writes
+  the date there. Up to 80 per run: run it again for the rest.
+  - Members who already have their codes and should not receive it: type any date or "x" in **SMS fidirana**.
+  - To send again to someone: empty their **SMS fidirana** cell.
+  - Members added from the app receive "Tongasoa …" instead (the date is written in SMS fidirana too).
+  - The link comes from **Fikirana → Rohy tranonkala**: it must be filled.
+- **Birthdays**: every morning (same daily trigger as the task reminders, menu *SMS: alefaso isan'andro …*),
+  members whose **Daty nahaterahana** is today receive the **Hafatra tsingerintaona** text by SMS, in their
+  Hafatra and as an app notification (once a year). `{anarana}` is replaced by their full name. Empty the
+  text in Fikirana to stop it. Their home screen also shows a birthday card that day.

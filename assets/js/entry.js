@@ -111,6 +111,7 @@
     if (type === "member_info" && mem(d.member_id)) {
       const x = mem(d.member_id);
       const map = { name: "name", phone: "phone", birth: "birth", commission: "commission", category: "category", joined: "joined",
+                    gender: "gender", voice: "voice", home: "home", origin: "origin",
                     birao: "birao", office_role: "role", right: "right", status: "status" };
       Object.keys(map).forEach(k => { if (d[k] !== undefined) x[map[k]] = d[k]; });
       if (d.office_role) x.birao = "Eny";
@@ -368,7 +369,8 @@
         <div class="member-meta"><span class="chip chip--small">${esc(m.id)}</span><span>${esc(m.commission)}</span>${m.role ? `<span>${esc(m.role)}</span>` : ""}</div></div>`;
     if (can.members_edit) {
       const max = today();
-      const ch = Object.assign({ commissions: (window.SITE_CONFIG || {}).COMMISSIONS || [], office_roles: [], rights: [], statuses: [], categories: ["Mpianatra", "Miasa"] }, lists.choices || {});
+      const ch = Object.assign({ commissions: (window.SITE_CONFIG || {}).COMMISSIONS || [], office_roles: [], rights: [], statuses: [], categories: ["Mpianatra", "Miasa"],
+                                 genders: GENDERS, voices: VOICES }, lists.choices || {});
       const self = lists.me && lists.me.id === m.id;
       const pick = (name, opts, cur, emptyLabel, disabled) => {
         const all = opts.indexOf(cur) < 0 && cur ? [cur].concat(opts) : opts;
@@ -382,13 +384,21 @@
             <div><label>${t("m.info_phone")}</label><input name="phone" type="tel" inputmode="tel" value="${esc(m.phone || "")}" placeholder="034 00 000 00"></div>
             <div><label>${t("m.info_birth")}</label><input name="birth" type="date" max="${max}" value="${esc(m.birth || "")}"></div>
           </div>
+          <div class="row">
+            <div><label>${t("m.info_gender")}</label>${pick("gender", [""].concat(ch.genders), m.gender || "", "–")}</div>
+            <div><label>${t("m.info_voice")}</label>${pick("voice", [""].concat(ch.voices), m.voice || "", "–")}</div>
+          </div>
+          <div class="row">
+            <div><label>${t("m.info_home")}</label><input name="home" maxlength="120" value="${esc(m.home || "")}"></div>
+            <div><label>${t("m.info_origin")}</label><input name="origin" maxlength="120" value="${esc(m.origin || "")}"></div>
+          </div>
           <div><label>${t("m.commission")}</label>${pick("commission", ch.commissions, m.commission)}</div>
           ${can.members_admin ? `
           <fieldset class="admin-box">
             <legend>${t("e.admin_title")}</legend>
             <div class="row">
               <div><label>${t("e.nm_cat")}</label>${pick("category", ch.categories, m.category)}</div>
-              <div><label>${t("e.nm_joined")}</label><input name="joined" type="date" max="${max}" value="${esc(m.joined || "")}"></div>
+              <div><label>${t("e.nm_joined")}</label>${joinedPicker(m.joined || "")}</div>
             </div>
             <div class="row">
               <div><label>${t("e.f_birao")}</label>${pick("birao", ["Eny", "Tsia"], m.birao || "Tsia")}</div>
@@ -679,7 +689,15 @@
           <label class="choice"><input type="radio" name="category" value="Miasa"${chk("Miasa")}> Miasa</label>
           ${errAt("category")}
         </fieldset>
-        <div><label>${t("e.nm_joined")}</label><input name="joined" type="date" value="${d.joined ? val("joined") : today()}"></div>
+        <div><label>${t("e.nm_joined")}</label>${joinedPicker(d.joined !== undefined ? d.joined : today())}</div>
+        <details class="nm-more"${d.gender || d.voice || d.home || d.origin ? " open" : ""}><summary>${t("e.nm_more")}</summary>
+          <div class="row">
+            <div><label>${t("m.info_gender")}</label><select name="gender"><option value="">–</option>${GENDERS.map(o => `<option${d.gender === o ? " selected" : ""}>${o}</option>`).join("")}</select></div>
+            <div><label>${t("m.info_voice")}</label><select name="voice"><option value="">–</option>${VOICES.map(o => `<option${d.voice === o ? " selected" : ""}>${o}</option>`).join("")}</select></div>
+          </div>
+          <div><label>${t("m.info_home")}</label><input name="home" maxlength="120" value="${val("home")}"></div>
+          <div><label>${t("m.info_origin")}</label><input name="origin" maxlength="120" value="${val("origin")}"></div>
+        </details>
         ${nmError && !nmBad ? `<div class="alert alert--err">${nmError}</div>` : ""}
         <button class="btn btn--gold" type="submit">${t("e.nm_save")}</button>
       </form>`;
@@ -689,16 +707,20 @@
     const v = n => (f.elements[n] ? f.elements[n].value.trim() : "");
     const cat = (f.querySelector("input[name=category]:checked") || {}).value || "";
     nmError = ""; nmBad = "";
-    nmDraft = { name: v("name"), phone: v("phone"), birth: v("birth"), commission: v("commission"), category: cat, joined: v("joined") };
+    nmDraft = { name: v("name"), phone: v("phone"), birth: v("birth"), commission: v("commission"), category: cat, joined: v("joined"),
+                gender: v("gender"), voice: v("voice"), home: v("home"), origin: v("origin") };
     if (!v("name") || !v("commission") || !cat) {
       nmBad = !v("name") ? "name" : !v("commission") ? "commission" : "category";
       nmError = t("err.missing_fields"); render(); return;
     }
+    if (v("joined") && (!/^\d{4}(-\d{2}(-\d{2})?)?$/.test(v("joined")) || v("joined") > today().slice(0, v("joined").length) || v("joined") < "1950")) {
+      nmError = t("err.bad_date"); render(); return; }
     if (!navigator.onLine) { nmError = t("n.need_online"); render(); return; }
     const btn = f.querySelector("button[type=submit]"); btn.disabled = true; btn.textContent = t("common.loading");
     try {
       const site = location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, "");
-      const r = await api("add_member", { name: v("name"), phone: v("phone"), birth: v("birth"), commission: v("commission"), category: cat, joined: v("joined"), site });
+      const r = await api("add_member", { name: v("name"), phone: v("phone"), birth: v("birth"), commission: v("commission"), category: cat, joined: v("joined"),
+                                          gender: v("gender"), voice: v("voice"), home: v("home"), origin: v("origin"), site });
       if (r.ok) { newMember = { id: r.id, pin: r.pin, name: r.name, sms: r.sms || "none", phone: v("phone") }; nmDraft = {}; refreshLists().catch(() => {}); }
       else if (r.error === "session_expired") return logout("m.session_expired");
       else if (r.error === "exists") { nmBad = "phone"; nmError = t("err.exists", { name: esc(r.name), id: esc(r.id) }); }
@@ -706,6 +728,32 @@
       else nmError = t("err." + r.error) !== "err." + r.error ? t("err." + r.error) : t("m.error");
     } catch (e) { nmError = t("m.error"); }
     render();
+  }
+
+  /* "Daty niditra": year only, month and year, or the exact date (old members often remember only the year) */
+  const GENDERS = ["Lahy", "Vavy"], VOICES = ["Voalohany", "Faharoa", "Fahatelo", "Beso"];
+  function joinedPicker(v) {
+    const { t, esc } = Z();
+    v = String(v || "");
+    const kind = /^\d{4}$/.test(v) ? "y" : /^\d{4}-\d{2}$/.test(v) ? "m" : "d";
+    const yNow = new Date().getFullYear();
+    const input = kind === "y" ? `<input name="joined" type="number" inputmode="numeric" min="1950" max="${yNow}" placeholder="${yNow}" value="${esc(v)}">`
+      : kind === "m" ? `<input name="joined" type="month" max="${today().slice(0, 7)}" value="${esc(v)}">`
+      : `<input name="joined" type="date" max="${today()}" value="${esc(v)}">`;
+    return `<div class="joined-pick"><select data-jp aria-label="${t("e.jp_kind")}">
+      <option value="y"${kind === "y" ? " selected" : ""}>${t("e.jp_year")}</option>
+      <option value="m"${kind === "m" ? " selected" : ""}>${t("e.jp_month")}</option>
+      <option value="d"${kind === "d" ? " selected" : ""}>${t("e.jp_day")}</option></select>${input}</div>`;
+  }
+  function bindJoinedPickers(root) {
+    root.querySelectorAll("[data-jp]").forEach(sel => sel.addEventListener("change", () => {
+      const box = sel.parentNode, old = box.querySelector("input[name=joined]"), v = old.value || "";
+      const y = (v.match(/^\d{4}/) || [""])[0], ym = (v.match(/^\d{4}-\d{2}/) || [""])[0];
+      const tmp = document.createElement("div");
+      tmp.innerHTML = joinedPicker(sel.value === "y" ? y || String(new Date().getFullYear())
+        : sel.value === "m" ? ym || (y ? y + "-01" : today().slice(0, 7)) : (ym ? ym + "-01" : y ? y + "-01-01" : today()));
+      box.replaceChild(tmp.querySelector("input"), old);
+    }));
   }
 
   function backHTML() { return `<button class="linkbtn e-back" data-act="home">← ${Z().t("e.back")}</button>`; }
@@ -717,6 +765,7 @@
     on("[data-act=dismiss]", "click", () => { failed = []; store.set(K.failed, failed); render(); });
     on("[data-act=home]", "click", goBack);
     on("[data-act=scan]", "click", () => openScanner(handleCode, false));
+    bindJoinedPickers(root);
     on("[data-go]", "click", e => { const b = e.currentTarget; nav({ name: b.dataset.go, id: b.dataset.id }); });
     const s = root.querySelector("#e-search");
     if (s) s.addEventListener("input", () => { search = s.value; render(); const n = document.getElementById("e-search"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); });
@@ -804,6 +853,7 @@
       const val = n => finfo.elements[n] && !finfo.elements[n].disabled ? finfo.elements[n].value.replace(/\s+/g, " ").trim() : undefined;
       // field name → current value of the member
       const cur = { name: m.name, phone: m.phone, birth: m.birth, commission: m.commission, category: m.category, joined: m.joined,
+                    gender: m.gender, voice: m.voice, home: m.home, origin: m.origin,
                     birao: m.birao || "Tsia", office_role: m.role || "", right: m.right || "Mpikambana", status: m.status || "Mavitrika" };
       const ch = {};
       Object.keys(cur).forEach(k => { const v = val(k); if (v !== undefined && v !== (cur[k] || "")) ch[k] = v; });
@@ -812,7 +862,8 @@
       if (!Object.keys(ch).length) { render(); return; }
       if (ch.name !== undefined && ch.name.length < 3) { infoErr = "err.bad_name"; render(); return; }
       if (ch.phone && ch.phone.replace(/\D/g, "").length < 9) { infoErr = "err.bad_phone"; render(); return; }
-      if ((ch.birth && ch.birth > today()) || (ch.joined && ch.joined > today())) { infoErr = "err.bad_date"; render(); return; }
+      if (ch.joined && !/^\d{4}(-\d{2}(-\d{2})?)?$/.test(ch.joined)) { infoErr = "err.bad_date"; render(); return; }
+      if ((ch.birth && ch.birth > today()) || (ch.joined && ch.joined > today().slice(0, ch.joined.length))) { infoErr = "err.bad_date"; render(); return; }
       enqueue("member_info", Object.assign({ member_id: id }, ch), `${t("e.info_title")}: ${ch.name || m.name || id}`);
       render();
     });

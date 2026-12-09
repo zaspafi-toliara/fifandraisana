@@ -995,3 +995,17 @@ html[data-theme="dark"] .dash-hero .btn--outline-light { background: #eef2ff; co
 .credit { margin-top: 6px; font-size: .85rem; opacity: .85; }
 .credit--app { text-align: center; color: var(--muted); font-size: .85rem; margin: 18px 0 4px; }
 .credit--app::before { content: "🛠 "; }
+
+/* Birthday greeting (members' home) */
+.bday { margin-top: 14px; display: flex; gap: 14px; align-items: center; background: linear-gradient(135deg, #fff4d6, #ffe3ec); border: 1.5px solid #f2c14e; }
+.bday__ico { font-size: 2.4rem; }
+.bday strong { font-size: 1.1rem; color: var(--navy-dark); }
+.bday p { margin: 4px 0 0; }
+html[data-theme="dark"] .bday { background: linear-gradient(135deg, #3a3016, #3a1f2a); }
+html[data-theme="dark"] .bday strong { color: #fff; }
+/* Joined date: year / month / exact date */
+.joined-pick { display: flex; gap: 6px; }
+.joined-pick select { flex: 0 0 auto; width: auto; }
+.joined-pick input { flex: 1 1 auto; min-width: 0; }
+.nm-more { margin: 4px 0 8px; }
+.nm-more summary { cursor: pointer; font-weight: 600; color: var(--navy); padding: 6px 0; }
