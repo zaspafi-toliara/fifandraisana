@@ -609,8 +609,7 @@
     const open = (data.tasks || []).filter(x => x.mine && x.status !== "done").length;
     return `
       <div class="tiles">
-        <a class="tile tile--navy" href="#" data-tab="finance"><span class="tile__label">${t("m.fin_balance")}</span><strong>${money(data.finance.balance)}</strong></a>
-        <button class="tile" data-open-drawer><span class="tile__label">${t("m.tile_fees")}</span><strong>${paid}/${due || f.months.length}</strong><span class="tile__sub">${Z().esc(f.year)}</span></button>
+        <button class="tile" data-open-drawer><span class="tile__label">${t("m.tile_fees")}</span><strong>${paid}/${f.months.length}</strong><span class="tile__sub">${Z().esc(f.year)}</span></button>
         <a class="tile" href="#" data-comm-jump="mine"><span class="tile__label">${t("m.tile_tasks")}</span><strong>${open}</strong></a>
         <button class="tile" data-open-drawer><span class="tile__label">${t("m.att_mine")}</span><strong>${a.meetings ? a.present + "/" + a.meetings : "–"}</strong>
           ${a.meetings ? `<span class="tile__sub">${t("m.att_late")}: ${a.late}</span>` : ""}</button>

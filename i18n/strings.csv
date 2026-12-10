@@ -316,8 +316,8 @@ cat.Miasa,employed,miasa,salarié,
 e.photo_camera,Take a photo,Haka sary,Prendre une photo,
 e.photo_gallery,Choose a photo,Hisafidy sary,Choisir une photo,
 m.close,Close,Hidio,Fermer,
-m.tile_fees,My fees,Ny latsakemboko,Mes cotisations,
-m.tile_tasks,My tasks to do,Ny asako mbola hatao,Mes tâches à faire,
+m.tile_fees,Fees I have paid,Latsakemboka vitako,Cotisations payées,
+m.tile_tasks,Tasks I should do,Asa tokony ataoko,Tâches à faire,
 m.vaomiera_intro,Each commission adds the tasks it will carry out to reach the goals. Everybody can see them.,Ny vaomiera tsirairay no mampiditra ireo asa hataony mba hahatratrarana ny tanjona. Hitan'ny rehetra izany.,Chaque commission ajoute les tâches qu'elle réalisera pour atteindre les objectifs. Tout le monde peut les voir.,
 m.add_task,Add a task,Hampiditra asa,Ajouter une tâche,
 m.add_goal,New goal,Tanjona vaovao,Nouvel objectif,
@@ -561,7 +561,7 @@ m.nav_money,Money,Vola,Finances,Members' page bottom menu (keep short)
 m.nav_goals,Goals,Tanjona,Objectifs,Members' page bottom menu (keep short)
 m.nav_comm,Commissions,Vaomiera,Commissions,Members' page bottom menu (keep short)
 m.nav_more,More,Hafa,Plus,Members' page bottom menu (keep short)
-m.home_goals,Goals not yet achieved,Tanjona mbola tsy tanteraka,Objectifs pas encore atteints,Members' page home screen
+m.home_goals,Goals to achieve,Tanjona ho tratrarina,Objectifs à atteindre,Members' page home screen
 m.home_mytasks,My tasks,Ny asako,Mes tâches,Members' page home screen
 m.home_commtasks,Tasks of the {name} commission,Asan'ny vaomiera {name},Tâches de la commission {name},Members' page home screen
 m.home_next,Next step,Manaraka,Prochaine étape,Members' page home screen
