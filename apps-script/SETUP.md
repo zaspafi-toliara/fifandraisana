@@ -332,3 +332,20 @@ Welcome SMS for new members now reads: "Tongasoa atao amin'ny fikambanana ZA SPa
   members whose **Daty nahaterahana** is today receive the **Hafatra tsingerintaona** text by SMS, in their
   Hafatra and as an app notification (once a year). `{anarana}` is replaced by their full name. Empty the
   text in Fikirana to stop it. Their home screen also shows a birthday card that day.
+
+### 5.22 Changing the SMS / notification texts (Fikirana)
+
+- Paste the new `Code.gs` → **New version**, run **setup** once: the tab **Fikirana** gets one row per text
+  (names starting with **SMS:**). Change the text in the **Sanda** column; it is used from the next message on,
+  no new deployment needed.
+  - SMS: tongasoa (mpikambana vaovao avy amin'ny app) — {anarana} {rohy} {id} {pin}
+  - SMS: voarakitra (mpikambana ao amin'ny Sheet) — {anarana} {rohy} {id} {pin}
+  - SMS: asa – andro vitsy mialoha / androany ny fe-potoana / tara — {asa} {daty} {andro}
+  - SMS: asa – alefa avy hatrany — {asa} {daty}
+  - SMS: fitaovana tsy naverina — {anarana} {fitaovana}
+  - Hafatra tsingerintaona — {anarana} (empty = no birthday message)
+- Words in {braces} are replaced by the real values; keep them spelled exactly. A new line inside a cell: Ctrl+Enter.
+- Empty cell = the original text comes back (except the birthday one, where empty = not sent).
+- The task and materials texts are also the text shown in the members' Hafatra and the app notification.
+- Menu **ZA SPaFi → SMS: jereo ohatra ny hafatra** shows every text with example values, its length and how many
+  SMS it costs (160 letters = 1 SMS; letters such as ô, ê or emoji make it 70 per SMS), and warns about unknown {words}.

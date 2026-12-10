@@ -649,7 +649,7 @@
     const { t, esc } = Z();
     if (newMember) {
       const url = location.href.replace(/fampidirana\.html.*$/, "mpikambana.html");
-      const msg = t("e.nm_msg", { url, id: newMember.id, pin: newMember.pin });
+      const msg = newMember.text || t("e.nm_msg", { url, id: newMember.id, pin: newMember.pin });
       return backHTML() + `
         <div class="card nm-ok">
           <div class="invite-ok__ico">✓</div>
@@ -721,7 +721,7 @@
       const site = location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, "");
       const r = await api("add_member", { name: v("name"), phone: v("phone"), birth: v("birth"), commission: v("commission"), category: cat, joined: v("joined"),
                                           gender: v("gender"), voice: v("voice"), home: v("home"), origin: v("origin"), site });
-      if (r.ok) { newMember = { id: r.id, pin: r.pin, name: r.name, sms: r.sms || "none", phone: v("phone") }; nmDraft = {}; refreshLists().catch(() => {}); }
+      if (r.ok) { newMember = { id: r.id, pin: r.pin, name: r.name, sms: r.sms || "none", phone: v("phone"), text: r.text || "" }; nmDraft = {}; refreshLists().catch(() => {}); }
       else if (r.error === "session_expired") return logout("m.session_expired");
       else if (r.error === "exists") { nmBad = "phone"; nmError = t("err.exists", { name: esc(r.name), id: esc(r.id) }); }
       else if (r.error === "bad_phone") { nmBad = "phone"; nmError = t("err.bad_phone"); }

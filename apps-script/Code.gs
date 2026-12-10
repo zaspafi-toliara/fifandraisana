@@ -140,6 +140,49 @@ const DEFAULT_SETTINGS = [
   ["Hafatra tsingerintaona", "Arahaba tratry ny taona, {anarana}! Ny ZA SPaFi Toliara rehetra dia mirary anao ho tahin'Andriamanitra, ho salama tsara ary ho feno fifaliana amin'ity taona vaovao iainanao ity.",
    "Hafatra alefa (SMS + app) amin'ny andro nahaterahan'ny mpikambana. {anarana} = anarany feno. Avelao ho foana raha tsy handefa."]
 ];
+/* SMS / notification texts that can be changed in the Fikirana tab (column Sanda).
+   Words in {braces} are replaced by the real values. An empty cell = the default text below.
+   [name in Fikirana, default text, explanation] */
+const SMS_TEMPLATES = [
+  ["SMS: tongasoa (mpikambana vaovao avy amin'ny app)",
+   "Tongasoa atao amin'ny fikambanana ZA SPaFi Toliara {anarana},\nIty ny rohy idiranao amin'ny tranokalantsika (siteweb): {rohy}\nIty no ID sy PIN hidiranao amin'ny pejy natokana ho an'ny mpikambana (aza zaraina)\nID: {id}\nPIN: {pin}",
+   "Alefa rehefa misy mpikambana vaovao ampidirina avy amin'ny app. {anarana} {rohy} {id} {pin}"],
+  ["SMS: voarakitra (mpikambana ao amin'ny Sheet)",
+   "Voarakitra soa aman-tsara ato amin'ny application ZA SPaFi Toliara ny anaranao, {anarana}. Ity ny rohy raha hiditra amin'ny kaontinao ZA SPaFi ianao: {rohy}\nKaonty ID: {id}, kaody PIN (aza zaraina): {pin}",
+   "Alefa amin'ny menu ZA SPaFi > SMS: alefaso ny ID sy PIN. {anarana} {rohy} {id} {pin}"],
+  ["SMS: asa – andro vitsy mialoha",
+   "ZA SPaFi: Fampahatsiahivana. Asa: {asa}. Fe-potoana: {daty} ({andro} andro sisa). Rehefa vita, mariho ao amin'ny tranonkala. Misaotra!",
+   "Fampahatsiahivana isan'andro, andro vitsy alohan'ny fe-potoana. {asa} {daty} {andro}"],
+  ["SMS: asa – androany ny fe-potoana",
+   "ZA SPaFi: Androany no fe-potoan'ny asa: {asa}. Rehefa vita, mariho ao amin'ny tranonkala. Misaotra!",
+   "Fampahatsiahivana isan'andro, amin'ny andro fe-potoana. {asa} {daty}"],
+  ["SMS: asa – tara",
+   "ZA SPaFi: Tara ny asa: {asa} (fe-potoana {daty}). Mariho ao amin'ny tranonkala raha efa vita. Misaotra!",
+   "Fampahatsiahivana isan'andro, ny ampitson'ny fe-potoana raha tsy vita. {asa} {daty}"],
+  ["SMS: asa – alefa avy hatrany",
+   "ZA SPaFi: Fampahatsiahivana. Asa: {asa}. Fe-potoana: {daty}. Rehefa vita, mariho ao amin'ny tranonkala. Misaotra!",
+   "Alefan'ny Birao avy amin'ny pejy (bokotra fampahatsiahivana amin'ny asa iray). {asa} {daty}"],
+  ["SMS: fitaovana tsy naverina",
+   "ZA SPaFi: Fampahatsiahivana. Mbola eo aminao: {fitaovana}. Mba averina amin'ny Vaomiera Fitaovana azafady. Misaotra!",
+   "Ho an'ireo mbola mitazona fitaovan'ny fikambanana. {anarana} {fitaovana}"]
+];
+/* Text of a template, with its {words} replaced */
+function tpl_(name, vars) {
+  const map = settingsMap_();
+  const def = SMS_TEMPLATES.find(d => d[0] === name);
+  let text = String(map[name] == null ? "" : map[name]).trim();
+  if (!text) text = def ? def[1] : "";
+  Object.keys(vars || {}).forEach(k => { text = text.split("{" + k + "}").join(String(vars[k] == null ? "" : vars[k])); });
+  return text;
+}
+let SETTINGS_MAP_ = null;
+function settingsMap_() {
+  if (SETTINGS_MAP_) return SETTINGS_MAP_;
+  const map = {};
+  try { rows_("settings").forEach(r => { map[String(r["Fikirana"]).trim()] = r["Sanda"]; }); } catch (e) { }
+  return (SETTINGS_MAP_ = map);
+}
+
 /* Fee year of the association: October → August (no fee in September) */
 const FEE_MONTHS = [10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8];
 
@@ -175,6 +218,7 @@ function onOpen() {
     .addItem("SMS: alefaso isan'andro ny fampahatsiahivana", "installReminderTrigger")
     .addItem("SMS: ajanony ny fampahatsiahivana", "removeReminderTrigger")
     .addItem("SMS: alefaso ny ID sy PIN (mpikambana voarakitra ao amin'ny Sheet)", "smsSendAccounts")
+    .addItem("SMS: jereo ohatra ny hafatra (Fikirana)", "smsPreviewTemplates")
     .addSeparator()
     .addItem("App: ampidiro ny lakile Firebase", "pushSetCredentials")
     .addItem("App: andramo (notification iray)", "pushTest")
@@ -248,7 +292,7 @@ function setup() {
   const setSh = ss.getSheetByName(S.settings.name);
   // add the settings that are missing (keeps the values already typed)
   const have = setSh.getLastRow() > 1 ? setSh.getRange(2, 1, setSh.getLastRow() - 1, 1).getValues().map(r => String(r[0])) : [];
-  DEFAULT_SETTINGS.filter(d => have.indexOf(d[0]) < 0).forEach(d => {
+  DEFAULT_SETTINGS.concat(SMS_TEMPLATES).filter(d => have.indexOf(d[0]) < 0).forEach(d => {
     setSh.appendRow(d[0] === "Ora fiandohan'ny fivoriana" ? [d[0], "'" + d[1], d[2]] : d);
   });
 
@@ -1230,11 +1274,8 @@ function sendReminders() {
     if (!appIds.length) return;
 
     const title = String(t["Asa"]).slice(0, 60);
-    const text = kind === "before"
-      ? "ZA SPaFi: Fampahatsiahivana. Asa: " + title + ". Fe-potoana: " + fmt(due) + " (" + days + " andro sisa). Rehefa vita, mariho ao amin'ny tranonkala. Misaotra!"
-      : kind === "today"
-        ? "ZA SPaFi: Androany no fe-potoan'ny asa: " + title + ". Rehefa vita, mariho ao amin'ny tranonkala. Misaotra!"
-        : "ZA SPaFi: Tara ny asa: " + title + " (fe-potoana " + fmt(due) + "). Mariho ao amin'ny tranonkala raha efa vita. Misaotra!";
+    const text = tpl_(kind === "before" ? "SMS: asa – andro vitsy mialoha" : kind === "today" ? "SMS: asa – androany ny fe-potoana" : "SMS: asa – tara",
+                      { asa: title, daty: fmt(due), andro: days });
     const res = phones.length ? smsSend_(phones, text) : { ok: false, error: "no_phone" };
     inbox_(appIds, "asa", text);
     const pushed = pushToMembers_(appIds, text);
@@ -1289,9 +1330,28 @@ function sendBirthdays_() {
 const ACCOUNT_SMS_MAX = 80;   // per run (Apps Script time limit); run again for the rest
 
 function accountSmsText_(name, id, pin, url) {
-  return "Voarakitra soa aman-tsara ato amin'ny application ZA SPaFi Toliara ny anaranao, " + String(name).trim().slice(0, 60) + ". " +
-         "Ity ny rohy raha hiditra amin'ny kaontinao ZA SPaFi ianao: " + url + "\n" +
-         "Kaonty ID: " + id + ", kaody PIN (aza zaraina): " + pin;
+  return tpl_("SMS: voarakitra (mpikambana ao amin'ny Sheet)", { anarana: String(name).trim().slice(0, 60), rohy: url, id: id, pin: pin });
+}
+
+/* Menu: shows every editable text filled with example values, and how many SMS each one costs */
+function smsParts_(text) {
+  const gsm = /^[A-Za-z0-9 \r\n@£$¥èéùìòÇØøÅå_ÆæßÉ!"#%&'()*+,\-.\/:;<=>?¡ÄÖÑÜ§¿äöñüà^{}\\\[~\]|€]*$/.test(text);
+  const n = text.length, one = gsm ? 160 : 70, part = gsm ? 153 : 67;
+  return { n, gsm, parts: n <= one ? 1 : Math.ceil(n / part) };
+}
+function smsPreviewTemplates() {
+  const ex = { anarana: "Rakoto Jean", rohy: membersUrl_("") || "https://…/mpikambana.html", id: "ZA-012", pin: "4821",
+               asa: "Hividy lamba fanamiana", daty: "20/12", andro: 3, fitaovana: "Akanjo fotsy M" };
+  const items = SMS_TEMPLATES.map(d => [d[0], tpl_(d[0], ex)]);
+  const bday = settings_().birthdayText;
+  items.push(["Hafatra tsingerintaona", bday ? "ZA SPaFi Toliara: " + bday.replace(/\{anarana\}/g, ex.anarana) : "(tsy alefa: foana)"]);
+  const out = items.map(([k, t]) => {
+    const p = smsParts_(t);
+    const left = (t.match(/\{[a-z]+\}/g) || []);
+    return "■ " + k + "  —  " + p.n + " litera = " + p.parts + " SMS" + (p.gsm ? "" : " (misy litera manokana: 70 isaky ny SMS)") +
+           (left.length ? "  ⚠ teny tsy fantatra: " + left.join(" ") : "") + "\n" + t;
+  }).join("\n\n");
+  SpreadsheetApp.getUi().alert("Ohatra ny hafatra (Fikirana)", out, SpreadsheetApp.getUi().ButtonSet.OK);
 }
 
 function markAccountSms_(rowNo) {
@@ -1440,8 +1500,8 @@ function notifyTask_(m, b) {
     : activePhones_(x => String(x["Vaomiera"]).toLowerCase() === (who || String(t["Vaomiera"] || "")).toLowerCase());
   const appIds = taskTargetIds_(who || String(t["Vaomiera"] || ""));
   if (!targets.length && !appIds.length) return { ok: false, error: "no_phone" };
-  const due = t["Fe-potoana"] instanceof Date ? " Fe-potoana: " + Utilities.formatDate(t["Fe-potoana"], TZ, "dd/MM/yyyy") + "." : "";
-  const text = "ZA SPaFi: Fampahatsiahivana. Asa: " + String(t["Asa"]).slice(0, 80) + "." + due + " Rehefa vita, mariho ao amin'ny tranonkala. Misaotra!";
+  const due = t["Fe-potoana"] instanceof Date ? Utilities.formatDate(t["Fe-potoana"], TZ, "dd/MM/yyyy") : "–";
+  const text = tpl_("SMS: asa – alefa avy hatrany", { asa: String(t["Asa"]).slice(0, 80), daty: due });
   const res = targets.length ? smsSend_(targets.map(x => x["Finday"]), text) : { ok: false, error: "no_phone" };
   if (res.ok) logSms_(m, "task", text, res.sent);
   inbox_(appIds, "asa", text);
@@ -1471,7 +1531,8 @@ function notifyMaterials_(m, b) {
       const label = desc.toLowerCase().indexOf(type.toLowerCase()) === 0 ? desc : [type, desc].filter(Boolean).join(" ");
       return [label, x["Habe"]].filter(Boolean).join(" ") || String(l["ID fitaovana"]);
     });
-    const text = "ZA SPaFi: Fampahatsiahivana. Mbola eo aminao: " + names.join(", ").slice(0, 200) + ". Mba averina amin'ny Vaomiera Fitaovana azafady. Misaotra!";
+    const text = tpl_("SMS: fitaovana tsy naverina", { fitaovana: names.join(", ").slice(0, 200),
+                                                       anarana: p ? p["Anarana feno"] : ((rows_("members").find(x => String(x["ID"]) === id) || {})["Anarana feno"] || "") });
     if (known) inbox_([id], "fitaovana", text);
     if (hasApp) pushed += pushToMembers_([id], text);
     if (!p) return;
@@ -1837,19 +1898,15 @@ function addMember_(m, b) {
 
   /* Welcome SMS with the link, ID and PIN (only when a phone number was given) */
   let sms = "none";
+  const url = membersUrl_(b.site);
+  const text = tpl_("SMS: tongasoa (mpikambana vaovao avy amin'ny app)", { anarana: String(name).slice(0, 60), rohy: url || "", id: id, pin: pin });
   if (phone) {
-    const url = membersUrl_(b.site);
-    const text = "Tongasoa atao amin'ny fikambanana ZA SPaFi Toliara " + String(name).slice(0, 60) + ",\n" +
-                 (url ? "Ity ny rohy idiranao amin'ny tranokalantsika (siteweb): " + url + "\n" : "") +
-                 "Ity no ID sy PIN hidiranao amin'ny pejy natokana ho an'ny mpikambana (aza zaraina)\n" +
-                 "ID: " + id + "\n" +
-                 "PIN: " + pin;
     const res = smsSend_([phone], text);
     sms = res.ok ? "sent" : "failed";
     sheet_("log").appendRow([new Date(), m["Anarana feno"], "sms_welcome", id + (res.ok ? " ok" : " " + res.error), "smsw|" + id]);
     if (res.ok) markAccountSms_(rowNo);
   }
-  return { ok: true, id, pin, name, sms };
+  return { ok: true, id, pin, name, sms, text };
 }
 
 /* Official letters (taratasy.html): who may write them and the name of the Filoha for the signature.
