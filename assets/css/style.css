@@ -1060,3 +1060,12 @@ html[data-theme="dark"] .tk-chips li { background: #252d3d; }
 .tk-form.is-locked .tk-fields { opacity: .75; }
 .tk-wa { background: #25d366; color: #fff; border: 0; font-weight: 700; }
 .tk-wa:hover { background: #1ebe5b; }
+
+/* Pull to refresh (Android app) */
+.ptr { position: fixed; top: 6px; left: 50%; transform: translate(-50%, -60px); z-index: 2000; width: 40px; height: 40px; border-radius: 50%;
+  background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.2); display: flex; align-items: center; justify-content: center; transition: transform .15s; pointer-events: none; }
+.ptr__ico { font-size: 22px; color: var(--navy, #1b3a8a); font-weight: 700; }
+.ptr.is-ready .ptr__ico { color: var(--gold, #c9a227); }
+.ptr.is-busy { transform: translate(-50%, 60px) !important; }
+.ptr.is-busy .ptr__ico { animation: ptr-spin .8s linear infinite; }
+@keyframes ptr-spin { to { transform: rotate(360deg); } }

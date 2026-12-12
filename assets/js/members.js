@@ -830,6 +830,14 @@
     registerPush();
     if (!comm) comm = data.member.commission && (data.commissions || []).includes(data.member.commission) ? data.member.commission : "mine";
   }
+  /* pull down from the top (Android app): new data from the Sheet without closing the app */
+  window.ZA_REFRESH = async function () {
+    if (!token || !data) { location.reload(); return; }
+    try { await loadMe(); } catch (e) { /* offline: keep what is shown */ }
+    if (tab === "tickets") { tk = null; tkForm = null; }
+    render();
+  };
+
   /* ---------- Android app: notifications ----------
      Inside the app, window.ZAApp gives this phone's Firebase address; it is
      saved in the Sheet (tab "Finday app") so the phone gets the notifications. */

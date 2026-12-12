@@ -535,6 +535,42 @@
     if (window.renderTicketsPage) window.renderTicketsPage();
   }
 
+  /* ---------- pull to refresh (Android app only: browsers already have it) ----------
+     Pull the page down from the very top: the page asks for fresh data (window.ZA_REFRESH
+     on the members' page and the entry app) or reloads. */
+  let ptrDone = false;
+  function initPullRefresh() {
+    if (ptrDone) return; ptrDone = true;
+    if (!/ZASPaFiApp/.test(navigator.userAgent) && !/[?&]ptr=1/.test(location.search)) return;
+    const ind = document.createElement("div");
+    ind.className = "ptr"; ind.innerHTML = '<span class="ptr__ico">↻</span>';
+    document.body.appendChild(ind);
+    let y0 = null, dy = 0, busy = false;
+    const blocked = el => el && el.closest && el.closest("input, textarea, select, .scanner, .drawer.is-open, canvas, .table-wrap, .modal");
+    window.addEventListener("touchstart", e => {
+      if (busy || window.scrollY > 0 || e.touches.length !== 1 || blocked(e.target)) { y0 = null; return; }
+      y0 = e.touches[0].clientY; dy = 0;
+    }, { passive: true });
+    window.addEventListener("touchmove", e => {
+      if (y0 === null) return;
+      dy = e.touches[0].clientY - y0;
+      if (dy <= 0 || window.scrollY > 0) { ind.style.transform = ""; ind.classList.remove("is-ready"); return; }
+      const d = Math.min(dy * 0.5, 90);
+      ind.style.transform = "translate(-50%, " + d + "px) rotate(" + d * 4 + "deg)";
+      ind.classList.toggle("is-ready", d > 60);
+    }, { passive: true });
+    window.addEventListener("touchend", async () => {
+      if (y0 === null) return;
+      const go = Math.min(dy * 0.5, 90) > 60; y0 = null;
+      if (!go) { ind.style.transform = ""; ind.classList.remove("is-ready"); return; }
+      busy = true; ind.classList.add("is-busy");
+      try { if (typeof window.ZA_REFRESH === "function") await window.ZA_REFRESH(); else location.reload(); }
+      finally { busy = false; ind.classList.remove("is-busy", "is-ready"); ind.style.transform = ""; }
+    });
+  }
+  document.addEventListener("DOMContentLoaded", initPullRefresh);
+  if (document.readyState !== "loading") initPullRefresh();
+
   // helpers shared with members.js
   const num = v => Number(String(v == null ? "" : v).replace(/\D/g, "")) || 0;   // Ariary: whole numbers
   /* ---------- colour themes (chosen on the members' page, kept on this phone) ---------- */

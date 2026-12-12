@@ -397,9 +397,11 @@ Welcome SMS for new members now reads: "Tongasoa atao amin'ny fikambanana ZA SPa
   Mpitahiry vola can change it. Other members can still open it (read only) and send it to the buyer.
 - **Ticket selling = a task**: when a member receives tickets, a task "Tapakila (…): 3 mbola tsy lafo (N° …)" is made for him/her
   in **Asa** (ID `TAP-ZA-001`, not shown on the public site, due date = last delivery date). It is updated after every
-  change and closes itself ("Vita") when nothing is left to sell or to collect; the member cannot tick it by hand (the
-  button opens the tickets instead). The daily reminders (3 days before the due date, on the day, the day after) also
-  apply to it. A new sale (menu) closes the old tasks.
+  change and is **removed** by itself when the member has no unsold ticket left (all sold or returned); the member cannot
+  tick it by hand (the button opens the tickets instead). The daily reminders (3 days before the due date, on the day, the
+  day after) also apply to it. A new sale (menu) removes the old tasks.
+- **Pull to refresh** (Android app): pull the members' page or the entry app down from the very top to get fresh data
+  without closing the app (browsers already do this by themselves).
 - **Encourage the sellers** (Birao, Mpitahiry vola, Fifandraisana, Mpandrindra): members' page → Tapakila →
   **Hampahatsiahy ny mpivarotra** → shows who still has unsold tickets and an example, then sends each one his/her own
   message (SMS + Hafatra + notification). Text: Fikirana → **SMS: tapakila – fampahatsiahivana**

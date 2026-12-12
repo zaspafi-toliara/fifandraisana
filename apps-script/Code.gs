@@ -1760,7 +1760,7 @@ function rebuildTicketReport_() {
 /* ---------- the ticket selling as a task of each member ----------
    One task per member in "Asa" (ID "TAP-ZA-001"), made when the member receives tickets and
    updated after every change: "🎟 Tapakila: 3 mbola tsy lafo (N° 0001, 0004…) · 1 tsy mbola voaloa feno".
-   It is closed ("Vita") by itself when nothing is left to sell or to collect. Due date = last delivery date. */
+   It is removed by itself when the member has no unsold ticket left (all sold or returned). Due date = last delivery date. */
 function ticketMemberState_(rows, id) {
   const mine = rows.filter(t => t.member_id === id && t.code !== "back");
   const held = mine.filter(t => t.code === "held").sort((a, b) => a.n < b.n ? -1 : 1);
@@ -1775,41 +1775,34 @@ function ticketTasksSync_(ids) {
   const data = sh.getDataRange().getValues(), h = data[0].map(String);
   const col = k => h.indexOf(k);
   const due = cfg.deliveries.length ? dateFrom_(cfg.deliveries[cfg.deliveries.length - 1]) : "";
+  const remove = [];
   ids.forEach(id => {
     const st = ticketMemberState_(rows, id), tid = "TAP-" + id;
     let r = -1;
     for (let i = 1; i < data.length; i++) if (String(data[i][col("ID")]) === tid) { r = i; break; }
-    if (r < 0 && !st.any) return;
-    const done = st.held === 0 && st.unpaid === 0;
-    const list = st.nums.slice(0, 12).join(", ") + (st.nums.length > 12 ? "…" : "");
-    const title = "Tapakila (" + cfg.title + "): " + (st.held ? st.held + " mbola tsy lafo (N° " + list + ")" : "lafo daholo") +
+    if (st.held === 0) { if (r >= 0) remove.push(r + 1); return; }      // nothing left to sell: no task
+    const list = st.nums.slice(0, 12).join(", ") + (st.nums.length > 12 ? "..." : "");
+    const title = "Tapakila (" + cfg.title + "): " + st.held + " mbola tsy lafo (N° " + list + ")" +
                   (st.unpaid ? " · " + st.unpaid + " tsy mbola voaloa feno" : "");
     const val = {
       "ID": tid, "ID tanjona": "", "Asa": title.slice(0, 250), "Tompon'andraikitra": id, "Fe-potoana": due,
-      "Sata": done ? "Vita" : "Hatao", "Fanamarihana": "Ho azy: avy amin'ny tapakila (Hafa → Tapakila)", "Aseho": "Tsia", "Vaomiera": ""
+      "Sata": "Hatao", "Daty vita": "", "Fanamarihana": "Ho azy: avy amin'ny tapakila (Hafa > Tapakila)", "Aseho": "Tsia", "Vaomiera": ""
     };
     if (r < 0) {
-      sh.appendRow(h.map(k => (k === "Daty vita" ? (done ? new Date() : "") : (k in val ? val[k] : ""))));
-      data.push(h.map(k => (k in val ? val[k] : "")));
+      const row = h.map(k => (k in val ? val[k] : ""));
+      sh.appendRow(row); data.push(row);
     } else {
-      const old = data[r];
-      const row = h.map((k, j) => k === "Daty vita" ? (done ? (old[j] || new Date()) : "") : (k in val ? val[k] : old[j]));
-      sh.getRange(r + 1, 1, 1, row.length).setValues([row]);
-      data[r] = row;
+      const row = h.map((k, j) => (k in val ? val[k] : data[r][j]));
+      sh.getRange(r + 1, 1, 1, row.length).setValues([row]); data[r] = row;
     }
   });
+  remove.sort((a, b) => b - a).forEach(n => sh.deleteRow(n));   // from the bottom so the row numbers stay right
 }
-/* new sale: the tasks of the old sale are closed and kept with a dated ID */
-function ticketTasksClose_(stamp) {
+/* new sale: the tasks of the old sale are removed */
+function ticketTasksClose_() {
   const sh = sheet_("tasks");
-  const data = sh.getDataRange().getValues(), h = data[0].map(String);
-  const cId = h.indexOf("ID"), cSt = h.indexOf("Sata"), cDone = h.indexOf("Daty vita");
-  for (let i = 1; i < data.length; i++) {
-    if (!/^TAP-ZA-\d+$/.test(String(data[i][cId]))) continue;
-    sh.getRange(i + 1, cId + 1).setValue(data[i][cId] + "-" + stamp);
-    sh.getRange(i + 1, cSt + 1).setValue("Vita");
-    if (cDone >= 0 && !data[i][cDone]) sh.getRange(i + 1, cDone + 1).setValue(new Date());
-  }
+  const data = sh.getDataRange().getValues(), cId = data[0].map(String).indexOf("ID");
+  for (let i = data.length - 1; i >= 1; i--) if (/^TAP-/.test(String(data[i][cId]))) sh.deleteRow(i + 1);
 }
 /* Birao / Fifandraisana: encourage every member who still holds unsold tickets (SMS + app message + notification).
    preview: true → the number of members and an example, nothing sent. */

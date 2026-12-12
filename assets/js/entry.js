@@ -253,6 +253,13 @@
     render();
   }
 
+  /* pull down from the top (Android app): send what is waiting and get fresh lists */
+  window.ZA_REFRESH = async function () {
+    if (!token) { location.reload(); return; }
+    try { await sync(); if (navigator.onLine) await refreshLists(); } catch (e) { /* offline */ }
+    render();
+  };
+
   /* ---------- rendering ---------- */
   function render() {
     const root = document.getElementById("entry-app");
