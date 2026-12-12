@@ -381,9 +381,26 @@ Welcome SMS for new members now reads: "Tongasoa atao amin'ny fikambanana ZA SPa
   different paper colour so old and new tickets are not mixed up.
 - **Sale by phone (e-ticket)**: in the members' page → Tapakila → **📞 Varotra tsy misy tapakila (e-ticket)**. The app gives the
   next free number from **Tapakila: laharana e-ticket** (9001 by default – never print tickets with these numbers). The member
-  fills in the sale, then sends it to the buyer with **SMS**, **WhatsApp** or as a **picture** (when the phone allows it).
+  fills in the sale, then sends it to the buyer: **WhatsApp (e-ticket)** sends a picture of the ticket (header, title,
+  number, QR, order, amounts, delivery date) – straight to WhatsApp in the Android app (APK built after 12/2026), through the
+  phone's share menu in the browser; **SMS** sends the same information as text; **Sary** shares or saves the picture.
   The same buttons appear on every sold ticket, so a paper sale can also be confirmed to the buyer.
 - **Delivery checklist**: tapakila.html → **Lisitra fanaterana**: choose the date, the number of empty lines (10–20) and the
   order (by seller or number) → A4 landscape PDF: what to prepare, every order with a box to tick, the amounts still to
   collect, then empty lines for the people who order on the day without a ticket. After the day, enter those orders with
   the e-ticket button (and update the payments of the others).
+- **Entering a sale for another member**: any member can scan or open a ticket given to someone else and enter the sale
+  (useful when the seller is not online). The ticket stays the seller's (column **Mpivarotra**, totals per member); the one
+  who typed it is written in the column **Nampiditra**. In the PDFs the seller column shows "Seller ← entered by" when they
+  differ. A ticket given to nobody becomes the sale of the member who enters it first. Every change is also in **Tantara**.
+- **Sold tickets are locked**: once a ticket is sold, only its seller (to record a later payment) and the Birao /
+  Mpitahiry vola can change it. Other members can still open it (read only) and send it to the buyer.
+- **Ticket selling = a task**: when a member receives tickets, a task "Tapakila (…): 3 mbola tsy lafo (N° …)" is made for him/her
+  in **Asa** (ID `TAP-ZA-001`, not shown on the public site, due date = last delivery date). It is updated after every
+  change and closes itself ("Vita") when nothing is left to sell or to collect; the member cannot tick it by hand (the
+  button opens the tickets instead). The daily reminders (3 days before the due date, on the day, the day after) also
+  apply to it. A new sale (menu) closes the old tasks.
+- **Encourage the sellers** (Birao, Mpitahiry vola, Fifandraisana, Mpandrindra): members' page → Tapakila →
+  **Hampahatsiahy ny mpivarotra** → shows who still has unsold tickets and an example, then sends each one his/her own
+  message (SMS + Hafatra + notification). Text: Fikirana → **SMS: tapakila – fampahatsiahivana**
+  ({anarana} {isa} {laharana} {tsy_voaloa} {lohateny}).

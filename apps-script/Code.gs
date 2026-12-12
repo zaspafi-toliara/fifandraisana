@@ -108,8 +108,8 @@ const S = {
     name: "Tapakila",
     headers: ["Laharana", "ID mpikambana", "Mpivarotra", "Daty nomena", "Mpividy", "Finday mpividy",
               "Vokatra 1", "Vokatra 2", "Vokatra 3", "Vokatra 4",
-              "Vola tokony haloa", "Vola voaloa", "Ambiny", "Sata", "Daty namidy", "Fanamarihana", "Nohavaozina", "Daty fanaterana", "Aloa tara"],
-    widths:  [80, 110, 180, 100, 180, 120, 100, 80, 80, 90, 120, 110, 100, 170, 100, 220, 140, 120, 110]
+              "Vola tokony haloa", "Vola voaloa", "Ambiny", "Sata", "Daty namidy", "Fanamarihana", "Nohavaozina", "Daty fanaterana", "Aloa tara", "Nampiditra"],
+    widths:  [80, 110, 180, 100, 180, 120, 100, 80, 80, 90, 120, 110, 100, 170, 100, 220, 140, 120, 110, 180]
   }
 };
 
@@ -186,6 +186,9 @@ const SMS_TEMPLATES = [
   ["SMS: asa – alefa avy hatrany",
    "ZA SPaFi: Fampahatsiahivana. Asa: {asa}. Fe-potoana: {daty}. Rehefa vita, mariho ao amin'ny tranonkala. Misaotra!",
    "Alefan'ny Birao avy amin'ny pejy (bokotra fampahatsiahivana amin'ny asa iray). {asa} {daty}"],
+  ["SMS: tapakila – fampahatsiahivana",
+   "ZA SPaFi: Salama {anarana}! {lohateny}: mbola misy tapakila {isa} eny aminao tsy mbola lafo (N° {laharana}). Mivarotra azafady, ary ampidiro ao amin'ny app (Hafa > Tapakila) rehefa lafo. Misaotra!",
+   "Fampaherezana ny mpivarotra tapakila (Birao / Fifandraisana, pejy Tapakila). {anarana} {isa} {laharana} {tsy_voaloa} {lohateny}"],
   ["SMS: fitaovana tsy naverina",
    "ZA SPaFi: Fampahatsiahivana. Mbola eo aminao: {fitaovana}. Mba averina amin'ny Vaomiera Fitaovana azafady. Misaotra!",
    "Ho an'ireo mbola mitazona fitaovan'ny fikambanana. {anarana} {fitaovana}"]
@@ -415,6 +418,7 @@ function doPost(e) {
       case "ticket_get":      return json_(withMember_(body, ticketGet_));
       case "ticket_sell":     return json_(withMember_(body, ticketSell_));
       case "ticket_new":      return json_(withMember_(body, ticketNew_));
+      case "tickets_remind":  return json_(withMember_(body, ticketsRemind_));
       case "tickets_report":  return json_(withMember_(body, ticketsReport_));
       case "logout":      logout_(body.token); return json_({ ok: true });
       default:            return json_({ ok: false, error: "unknown_action" });
@@ -647,7 +651,7 @@ function me_(m) {
       assignee: who, assignee_label: /^ZA-\d+$/i.test(who) ? nameOf(who) : who,
       due: iso_(t["Fe-potoana"]), status: TASK_CODE[t["Sata"]] || "todo", done_date: iso_(t["Daty vita"]),
       mine: canEditTask_(m, who, false), can_edit: canEditTask_(m, who, true),
-      goal_id: String(t["ID tanjona"] || ""), visible: t["Aseho"] !== "Tsia",
+      goal_id: String(t["ID tanjona"] || ""), visible: t["Aseho"] !== "Tsia", auto: /^TAP-/.test(String(t["ID"] || "")),
       commission: taskCommission_(t, members)
     };
   }).sort((a, b) => (a.due || "9999") < (b.due || "9999") ? -1 : 1);
@@ -862,6 +866,7 @@ function taskDone_(m, b) {
   const cId = h.indexOf("ID"), cWho = h.indexOf("Tompon'andraikitra"), cSt = h.indexOf("Sata"), cDone = h.indexOf("Daty vita");
   for (let i = 1; i < data.length; i++) {
     if (String(data[i][cId]) === String(b.task_id)) {
+      if (/^TAP-/.test(String(b.task_id))) return { ok: false, error: "auto_task" };   // closes itself when the tickets are sold and paid
       if (!canEditTask_(m, data[i][cWho], true)) return { ok: false, error: "forbidden" };
       if (cDone === cSt + 1) sh.getRange(i + 1, cSt + 1, 1, 2).setValues([["Vita", new Date()]]);   // one write
       else { sh.getRange(i + 1, cSt + 1).setValue("Vita"); sh.getRange(i + 1, cDone + 1).setValue(new Date()); }
@@ -1542,7 +1547,8 @@ function ticketRows_() {
       due: num_(r[c("Vola tokony haloa")]), paid: num_(r[c("Vola voaloa")]), rest: num_(r[c("Ambiny")]),
       status: String(r[c("Sata")] || TICKET_STATUS.held), sold: iso_(r[c("Daty namidy")]), note: String(r[c("Fanamarihana")] || ""),
       delivery: c("Daty fanaterana") >= 0 ? iso_(r[c("Daty fanaterana")]) : "",
-      late: c("Aloa tara") >= 0 && r[c("Aloa tara")] === "Eny"
+      late: c("Aloa tara") >= 0 && r[c("Aloa tara")] === "Eny",
+      entered_by: c("Nampiditra") >= 0 ? String(r[c("Nampiditra")] || "") : ""
     };
     t.code = ticketCode_(t);
     out.push(t);
@@ -1560,7 +1566,8 @@ function ticketWrite_(t) {
     "Vokatra 1": q[0] || "", "Vokatra 2": q[1] || "", "Vokatra 3": q[2] || "", "Vokatra 4": q[3] || "",
     "Vola tokony haloa": t.due || 0, "Vola voaloa": t.paid || 0, "Ambiny": Math.max(0, (t.due || 0) - (t.paid || 0)),
     "Sata": t.status, "Daty namidy": t.sold ? dateFrom_(t.sold) : "", "Fanamarihana": safe_(t.note, 300), "Nohavaozina": new Date(),
-    "Daty fanaterana": t.delivery ? dateFrom_(t.delivery) : "", "Aloa tara": t.late ? "Eny" : ""
+    "Daty fanaterana": t.delivery ? dateFrom_(t.delivery) : "", "Aloa tara": t.late ? "Eny" : "",
+    "Nampiditra": safe_(t.entered_by || "", 120)
   };
   const row = h.map(k => (k in val ? val[k] : ""));
   if (t.row) sh.getRange(t.row, 1, 1, row.length).setValues([row]);
@@ -1585,10 +1592,11 @@ function ticketsAssign_(m, d) {
     if (t && ["unpaid", "part", "paid"].indexOf(t.code) >= 0 && t.member_id !== String(d.member_id)) { skipped.push(n); return; }
     const x = t || { n };
     Object.assign(x, { member_id: String(d.member_id), member_name: name, given: d.date || iso_(new Date()) });
-    if (!t || t.code === "back") Object.assign(x, { status: TICKET_STATUS.held, buyer: "", phone: "", q: [0, 0, 0, 0], due: 0, paid: 0, sold: "", note: x.note || "", delivery: "", late: false });
+    if (!t || t.code === "back") Object.assign(x, { status: TICKET_STATUS.held, buyer: "", phone: "", q: [0, 0, 0, 0], due: 0, paid: 0, sold: "", note: x.note || "", delivery: "", late: false, entered_by: "" });
     ticketWrite_(x);
   });
   safeTicketReport_();
+  safeTicketTasks_([String(d.member_id)].concat(all.filter(t => nums.indexOf(t.n) >= 0).map(t => t.member_id)));
   return { ok: true, assigned: nums.length - skipped.length, skipped };
 }
 /* Phone app (sync op): unsold tickets brought back */
@@ -1596,8 +1604,10 @@ function ticketsReturn_(m, d) {
   if (!rights_(m).tickets) return { ok: false, error: "forbidden" };
   const nums = (d.numbers || []).map(ticketNo_).filter(Boolean);
   let n = 0;
-  ticketRows_().filter(t => nums.indexOf(t.n) >= 0 && t.code === "held").forEach(t => { t.status = TICKET_STATUS.back; ticketWrite_(t); n++; });
+  const who = [];
+  ticketRows_().filter(t => nums.indexOf(t.n) >= 0 && t.code === "held").forEach(t => { t.status = TICKET_STATUS.back; ticketWrite_(t); n++; who.push(t.member_id); });
   safeTicketReport_();
+  safeTicketTasks_(who);
   return { ok: true, returned: n };
 }
 
@@ -1612,9 +1622,7 @@ function ticketGet_(m, b) {
   if (!n) return { ok: false, error: "bad_ticket" };
   const t = ticketRows_().find(x => x.n === n);
   if (!t || t.code === "back") return { ok: true, ticket: { n, code: "free" }, cfg: ticketCfg_(), claim: true };
-  const mine = t.member_id === String(m["ID"]).trim();
-  if (!mine && !rights_(m).tickets) return { ok: false, error: "not_yours", holder: t.member_name };
-  return { ok: true, ticket: ticketOut_(t), cfg: ticketCfg_() };
+  return { ok: true, ticket: ticketOut_(t), cfg: ticketCfg_(), other: t.member_id !== String(m["ID"]).trim(), locked: ticketLocked_(m, t) };
 }
 /* Members' page: a sale without a paper ticket (by phone, or on the delivery day): the next free
    number of the e-ticket series (Fikirana "Tapakila: laharana e-ticket", 9001 by default) is given to the member. */
@@ -1630,18 +1638,26 @@ function ticketNew_(m) {
     ticketWrite_(t);
   } finally { lock.releaseLock(); }
   const out = ticketOut_(t); out.code = "held";
+  safeTicketTasks_([out.member_id]);
   return { ok: true, ticket: out, cfg: ticketCfg_() };
+}
+
+/* A sold ticket can be changed only by its seller (e.g. a later payment) and by the Birao / Mpitahiry vola */
+function ticketLocked_(m, t) {
+  const sold = ["unpaid", "part", "paid"].indexOf(t.code) >= 0;
+  return sold && t.member_id !== String(m["ID"]).trim() && !rights_(m).tickets;
 }
 
 /* Members' page: the sale of one ticket (buyer, quantities, amount paid) */
 function ticketSell_(m, b) {
   const n = ticketNo_(b.n);
   if (!n) return { ok: false, error: "bad_ticket" };
-  const id = String(m["ID"]).trim(), manage = rights_(m).tickets;
+  const id = String(m["ID"]).trim();
   const lock = LockService.getScriptLock(); lock.waitLock(15000);
   try {
+    // A ticket given to another member stays that member's (the seller); the one who types it is kept in "Nampiditra".
     let t = ticketRows_().find(x => x.n === n);
-    if (t && t.code !== "back" && t.member_id !== id && !manage) return { ok: false, error: "not_yours", holder: t.member_name };
+    if (t && ticketLocked_(m, t)) return { ok: false, error: "sold_locked", holder: t.member_name, by: t.entered_by };
     if (!t || t.code === "back") {   // ticket not given to anyone: it becomes the seller's
       t = Object.assign(t || { n }, { member_id: id, member_name: String(m["Anarana feno"]), given: iso_(new Date()), note: "" });
     }
@@ -1663,11 +1679,14 @@ function ticketSell_(m, b) {
     if (!t.buyer && t.due > 0) return { ok: false, error: "missing_buyer" };
     t.status = ticketStatusOf_(t.buyer, t.due, t.paid);
     t.sold = t.status === TICKET_STATUS.held ? "" : (t.sold || iso_(new Date()));
+    t.entered_by = String(m["Anarana feno"]) + (t.member_id !== id ? " (" + id + ")" : "");
     ticketWrite_(t);
     sheet_("log").appendRow([new Date(), m["Anarana feno"], "ticket_sell", n + " · " + t.buyer + " · " + t.due + " Ar / " + t.paid + " Ar", "tk|" + Utilities.getUuid()]);
   } finally { lock.releaseLock(); }
   safeTicketReport_();
-  return { ok: true, ticket: ticketOut_(ticketRows_().find(x => x.n === n)) };
+  const t2 = ticketRows_().find(x => x.n === n);
+  safeTicketTasks_([t2.member_id]);
+  return { ok: true, ticket: ticketOut_(t2) };
 }
 
 /* Totals used by the Sheet report and the PDF */
@@ -1738,6 +1757,85 @@ function rebuildTicketReport_() {
   sh.setColumnWidth(1, 190); sh.setColumnWidth(2, 200); [3, 4, 5, 6, 7].forEach(c => sh.setColumnWidth(c, 140));
 }
 
+/* ---------- the ticket selling as a task of each member ----------
+   One task per member in "Asa" (ID "TAP-ZA-001"), made when the member receives tickets and
+   updated after every change: "🎟 Tapakila: 3 mbola tsy lafo (N° 0001, 0004…) · 1 tsy mbola voaloa feno".
+   It is closed ("Vita") by itself when nothing is left to sell or to collect. Due date = last delivery date. */
+function ticketMemberState_(rows, id) {
+  const mine = rows.filter(t => t.member_id === id && t.code !== "back");
+  const held = mine.filter(t => t.code === "held").sort((a, b) => a.n < b.n ? -1 : 1);
+  return { any: mine.length > 0, held: held.length, nums: held.map(t => t.n), unpaid: mine.filter(t => t.code === "unpaid" || t.code === "part").length };
+}
+function safeTicketTasks_(ids) { try { ticketTasksSync_(ids); } catch (e) { console.error("ticket tasks", e); } }
+function ticketTasksSync_(ids) {
+  ids = Array.from(new Set((ids || []).map(String).filter(Boolean)));
+  if (!ids.length) return;
+  const rows = ticketRows_(), cfg = ticketCfg_();
+  const sh = sheet_("tasks");
+  const data = sh.getDataRange().getValues(), h = data[0].map(String);
+  const col = k => h.indexOf(k);
+  const due = cfg.deliveries.length ? dateFrom_(cfg.deliveries[cfg.deliveries.length - 1]) : "";
+  ids.forEach(id => {
+    const st = ticketMemberState_(rows, id), tid = "TAP-" + id;
+    let r = -1;
+    for (let i = 1; i < data.length; i++) if (String(data[i][col("ID")]) === tid) { r = i; break; }
+    if (r < 0 && !st.any) return;
+    const done = st.held === 0 && st.unpaid === 0;
+    const list = st.nums.slice(0, 12).join(", ") + (st.nums.length > 12 ? "…" : "");
+    const title = "Tapakila (" + cfg.title + "): " + (st.held ? st.held + " mbola tsy lafo (N° " + list + ")" : "lafo daholo") +
+                  (st.unpaid ? " · " + st.unpaid + " tsy mbola voaloa feno" : "");
+    const val = {
+      "ID": tid, "ID tanjona": "", "Asa": title.slice(0, 250), "Tompon'andraikitra": id, "Fe-potoana": due,
+      "Sata": done ? "Vita" : "Hatao", "Fanamarihana": "Ho azy: avy amin'ny tapakila (Hafa → Tapakila)", "Aseho": "Tsia", "Vaomiera": ""
+    };
+    if (r < 0) {
+      sh.appendRow(h.map(k => (k === "Daty vita" ? (done ? new Date() : "") : (k in val ? val[k] : ""))));
+      data.push(h.map(k => (k in val ? val[k] : "")));
+    } else {
+      const old = data[r];
+      const row = h.map((k, j) => k === "Daty vita" ? (done ? (old[j] || new Date()) : "") : (k in val ? val[k] : old[j]));
+      sh.getRange(r + 1, 1, 1, row.length).setValues([row]);
+      data[r] = row;
+    }
+  });
+}
+/* new sale: the tasks of the old sale are closed and kept with a dated ID */
+function ticketTasksClose_(stamp) {
+  const sh = sheet_("tasks");
+  const data = sh.getDataRange().getValues(), h = data[0].map(String);
+  const cId = h.indexOf("ID"), cSt = h.indexOf("Sata"), cDone = h.indexOf("Daty vita");
+  for (let i = 1; i < data.length; i++) {
+    if (!/^TAP-ZA-\d+$/.test(String(data[i][cId]))) continue;
+    sh.getRange(i + 1, cId + 1).setValue(data[i][cId] + "-" + stamp);
+    sh.getRange(i + 1, cSt + 1).setValue("Vita");
+    if (cDone >= 0 && !data[i][cDone]) sh.getRange(i + 1, cDone + 1).setValue(new Date());
+  }
+}
+/* Birao / Fifandraisana: encourage every member who still holds unsold tickets (SMS + app message + notification).
+   preview: true → the number of members and an example, nothing sent. */
+function ticketsRemind_(m, b) {
+  const r = rights_(m);
+  if (!(r.tickets || r.broadcast)) return { ok: false, error: "forbidden" };
+  const rows = ticketRows_(), cfg = ticketCfg_();
+  const members = rows_("members").filter(x => x["ID"] && x["Sata"] !== "Tsy mavitrika");
+  const targets = members.map(x => ({ x, st: ticketMemberState_(rows, String(x["ID"]).trim()) })).filter(o => o.st.held > 0);
+  const textFor = o => tpl_("SMS: tapakila – fampahatsiahivana", {
+    anarana: String(o.x["Anarana feno"] || "").trim(),
+    isa: o.st.held, laharana: o.st.nums.slice(0, 10).join(", ") + (o.st.nums.length > 10 ? "..." : ""),
+    tsy_voaloa: o.st.unpaid, lohateny: cfg.title });
+  if (b.preview) return { ok: true, count: targets.length, phones: targets.filter(o => phoneIntl_(o.x["Finday"])).length,
+                          text: targets.length ? textFor(targets[0]) : "", names: targets.map(o => o.x["Anarana feno"] + " (" + o.st.held + ")") };
+  let sent = 0, pushed = 0;
+  targets.forEach(o => {
+    const id = String(o.x["ID"]).trim(), text = textFor(o);
+    inbox_([id], "tapakila", text);
+    pushed += pushToMembers_([id], text);
+    if (phoneIntl_(o.x["Finday"])) { const res = smsSend_([o.x["Finday"]], text); if (res.ok) sent++; }
+  });
+  logSms_(m, "tickets_remind", cfg.title + " → " + targets.length + " mpikambana", sent);
+  return { ok: true, count: targets.length, sent, pushed };
+}
+
 /* Menu: start another sale. The current tabs are kept under a new name
    ("Tapakila 2026-12-12", "Tatitra tapakila 2026-12-12") and new empty ones are made.
    Change the Fikirana rows "Tapakila: …" (title, text, products, dates) before printing. */
@@ -1749,6 +1847,7 @@ function ticketsNewSale() {
   if (ok !== ui.Button.YES) return;
   const stamp = Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd");
   const rename = (sh, base) => { if (!sh) return; let name = base + " " + stamp, k = 2; while (ss.getSheetByName(name)) name = base + " " + stamp + " (" + (k++) + ")"; sh.setName(name); };
+  ticketTasksClose_(stamp);
   rename(old, S.tickets.name);
   rename(ss.getSheetByName(TICKET_REPORT_SHEET), TICKET_REPORT_SHEET);
   ticketsSheet_(); safeTicketReport_();

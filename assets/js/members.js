@@ -73,7 +73,7 @@
   /* test mode: tickets 0001–0005 given to ZA-001 */
   let demoTk = null;
   function demoTickets(b) {
-    const cfg = { title: "Opération fety faran'ny taona", text: "", late_label: "Janoary 2027", deliveries: ["2026-12-24", "2026-12-31"],
+    const cfg = { title: "Opération fety faran'ny taona", text: "Ho fankalazana izao fetin'ny faran'ny taona izao, ny ZA SPaFi Toliara dia manolotra anao ireto tolotra 3 ireto: Opération Gateau, Cake ary Hena kisoa, izay azonao andraisana anjara tsirairay na miaraka ihany koa. Izany no atao mba ho fanampiana ny hoenti-manana amin'ny fanatanterahanay ny asa fitoriana ny filazantsara.", late_label: "Janoary 2027", deliveries: ["2026-12-24", "2026-12-31"],
                   products: [{ name: "Hena kisoa", unit: "kg", price: 17000, late: 20000, decimal: true }, { name: "Cake kely", unit: "isa", price: 5000, late: 0 },
                              { name: "Cake lehibe", unit: "isa", price: 10000, late: 0 }, { name: "Gateau crème", unit: "isa", price: 25000, late: 0 }] };
     if (!demoTk) demoTk = ["0001", "0002", "0003", "0004", "0005"].map(n => ({ n, member_id: "ZA-001", member_name: "Rakoto Jean", buyer: "", phone: "", q: [0, 0, 0, 0], due: 0, paid: 0, code: "held", status: "Eny amin'ny mpikambana", note: "" }));
@@ -82,7 +82,8 @@
     if (b.action === "ticket_new") { let k = 9001; while (demoTk.some(x => +x.n === k)) k++; const t = { n: String(k), member_id: "ZA-001", member_name: "Rakoto Jean", buyer: "", phone: "", q: [0, 0, 0, 0], due: 0, paid: 0, code: "held", note: "e-ticket" }; demoTk.push(t); return { ok: true, cfg, ticket: Object.assign({}, t) }; }
     const n = no(b.n), t = demoTk.find(x => x.n === n);
     if (!n) return { ok: false, error: "bad_ticket" };
-    if (b.action === "ticket_get") return t ? { ok: true, cfg, ticket: Object.assign({}, t) } : (n === "0009" ? { ok: false, error: "not_yours", holder: "Rasoa Mialy" } : { ok: true, cfg, ticket: { n, code: "free" }, claim: true });
+    if (b.action === "ticket_get") return t ? { ok: true, cfg, ticket: Object.assign({}, t) } : (n === "0009" ? { ok: true, cfg, other: true, ticket: { n, member_id: "ZA-002", member_name: "Rasoa Mialy", buyer: "", q: [0, 0, 0, 0], due: 0, paid: 0, code: "held" } } :
+      n === "0008" ? { ok: true, cfg, other: true, locked: true, ticket: { n, member_id: "ZA-002", member_name: "Rasoa Mialy", buyer: "Rabe Koto", phone: "0341112233", q: [1, 0, 0, 1], due: 42000, paid: 42000, code: "paid", entered_by: "Rasoa Mialy" } } : { ok: true, cfg, ticket: { n, code: "free" }, claim: true });
     const x = t || (demoTk[demoTk.length] = { n, member_id: "ZA-001", member_name: "Rakoto Jean" });
     Object.assign(x, { buyer: b.buyer, phone: b.phone, q: (b.q || []).map(v => +v || 0), paid: +b.paid || 0, note: b.note || "", delivery: cfg.deliveries.indexOf(b.delivery) >= 0 ? b.delivery : "", late: !!b.late });
     x.due = tkDue(x, cfg);
@@ -97,6 +98,7 @@
         return (b.identifier.trim().toUpperCase() === "ZA-001" && b.pin === "1234") ? { ok: true, token: "demo" } : { ok: false, error: "bad_credentials" };
       case "me": return b.token === "demo" ? JSON.parse(JSON.stringify(demoData)) : { ok: false, error: "session_expired" };
       case "tickets_mine": case "ticket_get": case "ticket_sell": case "ticket_new": return demoTickets(b);
+      case "tickets_remind": return b.preview ? { ok: true, count: 2, phones: 2, names: ["Rakoto Jean (5)", "Rasoa Mialy (3)"], text: "ZA SPaFi: Salama Rakoto Jean! Opération fety faran'ny taona: mbola misy tapakila 5 eny aminao tsy mbola lafo (N° 0001, 0002, 0003, 0004, 0005). Mivarotra azafady, ary ampidiro ao amin'ny app (Hafa > Tapakila) rehefa lafo. Misaotra!" } : { ok: true, count: 2, sent: 2, pushed: 1 };
       case "finance_all": return { ok: true, finance: Object.assign({}, demoData.finance, { recent: demoData.finance_all }) };
       case "task_done": {
         const t = demoData.tasks.find(x => x.id === b.task_id);
@@ -197,7 +199,7 @@
     return [
       { id: "me", ico: "👤", tint: "navy", key: "m.tab_me", drawer: true },
       can.broadcast && { id: "notify", ico: "📢", tint: "gold", key: "n.title" },
-      (can.tickets || (data.tickets && data.tickets.count)) && { id: "tickets", ico: "🎟", tint: "gold", key: "tk.title" },
+      (can.tickets || can.broadcast || (data.tickets && data.tickets.count)) && { id: "tickets", ico: "🎟", tint: "gold", key: "tk.title" },
       { href: "solfa/", ico: "🎵", tint: "green", key: "m.solfa" },
       { id: "goals", ico: "🎯", tint: "navy", key: "m.goals_title" },
       { id: "ranking", ico: "🏆", tint: "gold", key: "m.tab_ranking" },
@@ -266,10 +268,38 @@
      the buyer, the products and the amount paid. Saved online (tab "Tapakila"). */
   let tk = null;               // { cfg, tickets, can_manage } from the server
   let tkLoading = false, tkForm = null, tkMsg = "", tkErr = "", tkBusy = false, tkLast = null;
+  let tkRem = null, tkRemMsg = "";          // reminder to the sellers: preview, then result
   const TK_ST = { held: "tk.st_held", unpaid: "tk.st_unpaid", part: "tk.st_part", paid: "tk.st_paid", free: "tk.st_free" };
   const tkNo = v => { const m = String(v || "").trim().toUpperCase().replace(/^ZAT-?/, "").match(/^0*(\d{1,5})$/); return m && +m[1] ? ("000" + +m[1]).slice(-Math.max(4, String(+m[1]).length)) : ""; };
   /* amount of a ticket: quantity × price of each product (late price when "aloa tara" and the product has one) */
   function tkDue(x, cfg) { return Math.round((cfg.products || []).reduce((s, p, i) => s + (p ? (+((x.q || [])[i]) || 0) * (x.late && p.late ? p.late : p.price) : 0), 0)); }
+  /* Birao / Fifandraisana: encourage the members who still hold unsold tickets */
+  function tkRemindHTML() {
+    const { t, esc } = Z();
+    if (tkRemMsg) return `<div class="card"><div class="alert alert--ok">${esc(tkRemMsg)}</div><button class="btn btn--outline btn--small" data-tk-rem="reset">${t("n.new")}</button></div>`;
+    if (tkRem) return `<div class="card tk-rem"><h3>📢 ${t("tk.rem_title")}</h3>
+        <p>${t("tk.rem_count", { n: tkRem.count, p: tkRem.phones })}</p>
+        ${tkRem.count ? `<p class="sms-preview">${esc(tkRem.text)}</p><p class="muted small">${esc(tkRem.names.join(" · "))}</p>
+        <div class="inline"><button class="btn btn--gold" data-tk-rem="send" ${tkBusy ? "disabled" : ""}>📨 ${t("tk.rem_send", { n: tkRem.count })}</button>
+          <button class="btn btn--outline" data-tk-rem="reset">${t("m.confirm_no")}</button></div>` : `<button class="btn btn--outline btn--small" data-tk-rem="reset">OK</button>`}
+        <p class="hint">${t("tk.rem_hint")}</p></div>`;
+    return `<div class="card tk-rem"><h3>📢 ${t("tk.rem_title")}</h3><p class="hint">${t("tk.rem_intro")}</p>
+      <button class="btn btn--navy btn--small" data-tk-rem="preview" ${tkBusy ? "disabled" : ""}>${t("tk.rem_preview")}</button></div>`;
+  }
+  async function tkRemind(step) {
+    const { t } = Z();
+    if (step === "reset") { tkRem = null; tkRemMsg = ""; render(); return; }
+    tkBusy = true; render();
+    try {
+      const r = await api("tickets_remind", { preview: step === "preview" });
+      if (r.ok && step === "preview") tkRem = r;
+      else if (r.ok) { tkRem = null; tkRemMsg = t("tk.rem_done", { n: r.count, s: r.sent, a: r.pushed }); }
+      else if (r.error === "session_expired") { tkBusy = false; return logout("m.session_expired"); }
+      else tkRemMsg = t("m.error");
+    } catch (e) { tkRemMsg = t("tk.offline"); }
+    tkBusy = false; render();
+  }
+
   /* e-ticket: the sale sent to the buyer (SMS, WhatsApp, or a picture when the phone can share files) */
   function tkOrder(x) {
     const P = (tk && tk.cfg.products) || [];
@@ -290,40 +320,143 @@
     const { t, esc } = Z();
     const txt = encodeURIComponent(tkText(x));
     const d = String(x.phone || "").replace(/\D/g, "");
-    const intl = /^0\d{9}$/.test(d) ? "261" + d.slice(1) : /^261\d{9}$/.test(d) ? d : "";
-    const img = navigator.canShare && window.File && (() => { try { return navigator.canShare({ files: [new File(["x"], "x.png", { type: "image/png" })] }); } catch (e) { return false; } })();
     return `<div class="tk-share"><span class="small">${t("tk.share")}</span>
+      <button class="btn btn--small tk-wa" type="button" data-tk-wa="${esc(x.n)}">🟢 WhatsApp (e-ticket)</button>
       <a class="btn btn--outline btn--small" href="sms:${esc(d)}?body=${txt}">✉ SMS</a>
-      <a class="btn btn--outline btn--small" href="https://wa.me/${intl}?text=${txt}" target="_blank" rel="noopener">WhatsApp</a>
-      ${img ? `<button class="btn btn--outline btn--small" type="button" data-tk-img="${esc(x.n)}">🖼 ${t("tk.share_img")}</button>` : ""}</div>`;
+      <button class="btn btn--outline btn--small" type="button" data-tk-img="${esc(x.n)}">🖼 ${t("tk.share_img")}</button></div>`;
   }
-  function tkImage(x) {
-    const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H;
-    const g = c.getContext("2d"), { money } = Z();
-    g.fillStyle = "#fbf6e6"; g.fillRect(0, 0, W, H);
-    g.fillStyle = "#1b3a8a"; g.fillRect(0, 0, W, 190);
-    g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "700 54px sans-serif"; g.fillText("ZA SPaFi Toliara", W / 2, 90);
-    g.font = "400 34px sans-serif"; g.fillText(String(tk.cfg.title || ""), W / 2, 145);
-    g.fillStyle = "#13285f"; g.font = "700 80px sans-serif"; g.fillText("N° " + x.n, W / 2, 300);
-    if (window.qrcode) { const q = window.qrcode(0, "M"); q.addData("ZAT-" + x.n); q.make(); const n = q.getModuleCount(), cell = Math.floor(300 / n), s = cell * n, ox = (W - s) / 2, oy = 340;
-      g.fillStyle = "#fff"; g.fillRect(ox - 20, oy - 20, s + 40, s + 40); g.fillStyle = "#000";
-      for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(ox + k * cell, oy + r * cell, cell, cell); }
-    g.textAlign = "left"; g.fillStyle = "#222";
-    const rows = [["Mpividy", x.buyer], ["Kaomandy", tkOrder(x)], ["Fanaterana", x.delivery ? x.delivery.split("-").reverse().join("/") : "–"],
-                  ["Vola", money(x.due)], ["Voaloa", money(x.paid)], ["Ambiny", money(Math.max(0, x.due - x.paid))], ["Mpivarotra", x.member_name || data.member.name]];
-    let y = 760;
-    rows.forEach(([k, v]) => { g.font = "400 34px sans-serif"; g.fillStyle = "#666"; g.fillText(k, 90, y);
-      g.font = "700 38px sans-serif"; g.fillStyle = "#222";
-      const words = String(v || "").split(" "); let line = "", yy = y;
-      words.forEach(w => { if (g.measureText(line + w).width > 640 && line) { g.fillText(line, 350, yy); line = ""; yy += 46; } line += w + " "; });
-      g.fillText(line, 350, yy); y = yy + 70; });
-    g.textAlign = "center"; g.fillStyle = "#b88c1a"; g.font = "700 44px sans-serif"; g.fillText("Misaotra betsaka!", W / 2, H - 60);
-    return new Promise(res => c.toBlob(res, "image/png"));
+  /* The e-ticket: a picture that looks like the printed ticket (logos, header, title, number, QR, order) */
+  const tkImgCache = {};
+  function tkLoadImg(src) {
+    if (!tkImgCache[src]) tkImgCache[src] = new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+    return tkImgCache[src];
   }
+  /* Same layout as the printed ticket (200 × 57 mm, landscape), drawn at 10 px per mm and filled in:
+     stub with the buyer and the order, official header, title, text, product boxes with the quantities,
+     QR + number + the chosen delivery date. */
+  async function tkImage(x) {
+    const { money } = Z();
+    const K = 10, TW = 200, TH = 57, W = TW * K, H = TH * K, PT = 0.3528 * K;    // px
+    const c = document.createElement("canvas"); c.width = W + 2 * K; c.height = H + 2 * K;
+    const g = c.getContext("2d");
+    const [flm, za] = await Promise.all([tkLoadImg("assets/img/letter-flm.jpg"), tkLoadImg("assets/img/letter-za.jpg")]);
+    const NAVY = "#1b3a8a", GOLD = "#b88c1a", INK = "#1e1e1e", GREY = "#787878", CREAM = "#fbf6e6", LINE = "#bebebe";
+    const serif = "'Cormorant Garamond', Georgia, 'Times New Roman', serif", sans = "'Source Sans 3', Arial, sans-serif";
+    const C = tk.cfg, P = C.products || [];
+    g.translate(K, K);                                  // 1 mm white margin around the ticket
+    g.fillStyle = "#fff"; g.fillRect(-K, -K, c.width, c.height);
+    const mm = v => v * K;
+    const font = (w, pt, fam) => { g.font = `${w} ${(pt * PT).toFixed(1)}px ${fam || sans}`; };
+    const text = (x0, y0, t, w, pt, color, al, fam, maxW) => {
+      let size = pt; font(w, size, fam);
+      if (maxW) while (g.measureText(t).width > mm(maxW) && size > 4) { size -= 0.25; font(w, size, fam); }
+      g.fillStyle = color || INK; g.textAlign = al || "left"; g.fillText(t, mm(x0), mm(y0));
+      return g.measureText(t).width / K;
+    };
+    const rr = (x0, y0, w, h, r) => { g.beginPath(); g.moveTo(mm(x0 + r), mm(y0)); g.arcTo(mm(x0 + w), mm(y0), mm(x0 + w), mm(y0 + h), mm(r)); g.arcTo(mm(x0 + w), mm(y0 + h), mm(x0), mm(y0 + h), mm(r)); g.arcTo(mm(x0), mm(y0 + h), mm(x0), mm(y0), mm(r)); g.arcTo(mm(x0), mm(y0), mm(x0 + w), mm(y0), mm(r)); g.closePath(); };
+    const line = (x1, y1, x2, y2, color, lw, dash) => { g.beginPath(); g.setLineDash(dash ? dash.map(mm) : []); g.strokeStyle = color; g.lineWidth = mm(lw); g.moveTo(mm(x1), mm(y1)); g.lineTo(mm(x2), mm(y2)); g.stroke(); g.setLineDash([]); };
+    const qr = (txt, x0, y0, size) => { if (!window.qrcode) return; const q = window.qrcode(0, "M"); q.addData(txt); q.make(); const n = q.getModuleCount(), cell = mm(size) / n;
+      g.fillStyle = "#000"; for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(mm(x0) + k * cell, mm(y0) + r * cell, cell + 0.6, cell + 0.6); };
+    const box = (x0, y0, s, on) => { g.strokeStyle = INK; g.lineWidth = mm(0.22); g.strokeRect(mm(x0), mm(y0), mm(s), mm(s)); if (on) { text(x0 + s / 2, y0 + s * 0.85, "✓", 700, 9, NAVY, "center"); } };
+    const STUB = 50, xS = 1.5, xM = STUB + 2.5, xQ = TW - 33, mainW = xQ - xM - 2;
+    // frame, stub tint, perforation
+    rr(0.8, 1, TW - 1.6, TH - 2, 2.2); g.fillStyle = "#f6f8fd"; g.fill();
+    g.fillStyle = "#fff"; g.fillRect(mm(STUB), mm(1.15), mm(TW - STUB - 1), mm(TH - 2.3));
+    line(STUB, 2.5, STUB, TH - 2.5, GREY, 0.25, [1.2, 1]);
+    rr(0.8, 1, TW - 1.6, TH - 2, 2.2); g.strokeStyle = GOLD; g.lineWidth = mm(0.4); g.stroke();
+    // stub, filled in
+    const no = x.n;
+    qr("ZAT-" + no, STUB - 14.5 - 2.2, 2.8, 14.5);
+    text(xS + 1, 6.2, "ZA SPaFi Toliara", 700, 6.6, NAVY);
+    text(xS + 1, 12.2, "N° " + no, 700, 13, INK);
+    text(xS + 1, 16.2, "E-TICKET", 700, 6, GOLD);
+    const order = P.map((p, i) => { const q = (x.q || [])[i]; if (!p || !q) return ""; return (p.unit && p.unit !== "isa" ? String(q).replace(".", ",") + " " + p.unit + " " : q + "× ") + p.name; }).filter(Boolean);
+    const rest = Math.max(0, (x.due || 0) - (x.paid || 0));
+    const rows = [["Mpividy:", x.buyer], ["Finday:", x.phone || "–"], ["Kaomandy:", order.join(", ")],
+                  ["Vola:", money(x.due) + (x.paid ? " · voaloa " + money(x.paid) : "")],
+                  [rest ? "Ambiny:" : "", rest ? money(rest) : "Voaloa daholo ✓", rest ? "#b03a2e" : "#1e7b48"],
+                  ["Mpivarotra:", x.member_name || data.member.name]];
+    let y = 21.6;
+    rows.forEach(([k, v, col]) => {
+      const w = k ? text(xS + 1, y, k, 400, 6.4, GREY) + 1.2 : 0;
+      const maxW = STUB - 4 - w - 1;
+      // the order may need two lines
+      font(700, 6.6); let val = String(v || ""), second = "";
+      if (g.measureText(val).width / K > maxW && k === "Kaomandy:") { const parts = val.split(", "); let a = []; while (parts.length && g.measureText(a.concat(parts[0]).join(", ")).width / K <= maxW) a.push(parts.shift()); second = parts.join(", "); val = a.join(", ") || val; }
+      text(xS + 1 + w, y, val, 700, 6.6, col || INK, "left", sans, maxW);
+      if (second) { y += 3.6; text(xS + 1 + w, y, second, 700, 6.6, INK, "left", sans, maxW); }
+      y += 4.7;
+    });
+    // main part: official header, title, text
+    if (flm) g.drawImage(flm, mm(xM), mm(2.8), mm(11.5), mm(11.5));
+    if (za) g.drawImage(za, mm(xQ - 14), mm(2.8), mm(11.5), mm(11.5));
+    const cx = (xM + 11.5 + xQ - 14) / 2;
+    ["FIANGONANA LOTERANA MALAGASY", "SYNODAM-PARITANY FISAKANA", "ZANAKA AMPIELEZANA", "ETO TOLIARA"].forEach((l, i) => text(cx, 5.6 + i * 2.75, l, 700, 6, NAVY, "center"));
+    text(xM + mainW / 2, 20.4, String(C.title || "").replace(/'/g, "’").toUpperCase(), 700, 12.5, NAVY, "center", serif, mainW);
+    line(xM + mainW / 2 - 28, 22.2, xM + mainW / 2 + 28, 22.2, GOLD, 0.4);
+    if (C.text) {
+      let fs = 6.6, lines;
+      const wrapT = () => { font(400, fs); const words = String(C.text).split(/\s+/), out = []; let cur = "";
+        words.forEach(w => { const nx = cur ? cur + " " + w : w; if (cur && g.measureText(nx).width / K > mainW) { out.push(cur); cur = w; } else cur = nx; }); if (cur) out.push(cur); return out; };
+      lines = wrapT(); while (lines.length > 4 && fs > 5.4) { fs -= 0.2; lines = wrapT(); }
+      lines.slice(0, 5).forEach((l, i) => text(xM + mainW / 2, 25.6 + i * fs * 0.3528 * 1.18, l, 400, fs, INK, "center"));
+    }
+    // product boxes with the quantities ordered
+    const L = P.map((p, i) => p && Object.assign({ i }, p)).filter(Boolean), B = [];
+    L.forEach(p => { const first = p.name.split(" ")[0].toLowerCase(), prev = B[B.length - 1];
+      if (prev && prev.key === first && prev.items.length < 2 && L.length > 3 && !p.late && !prev.items[0].late) prev.items.push(p); else B.push({ key: first, items: [p] }); });
+    const by = TH - 18.2, bh = 14.6, gap = 1.6, bw = B.length ? (mainW - (B.length - 1) * gap) / B.length : mainW;
+    B.forEach((b, i) => {
+      const x0 = xM + i * (bw + gap), I = b.items, ordered = I.some(p => (x.q || [])[p.i] > 0);
+      rr(x0, by, bw, bh, 1.5); g.fillStyle = ordered ? "#fff4cf" : CREAM; g.fill(); g.strokeStyle = GOLD; g.lineWidth = mm(ordered ? 0.6 : 0.3); g.stroke();
+      const unit = I[0].unit && I[0].unit !== "isa" ? " / " + I[0].unit : "";
+      text(x0 + bw / 2, by + 3.9, I.length > 1 ? I[0].name.split(" ")[0] : I[0].name, 700, 7.6, NAVY, "center", sans, bw - 2.5);
+      text(x0 + bw / 2, by + 7.4, I.map(p => (x.late && p.late ? Z().money(p.late) : Z().money(p.price))).join("  na  ") + unit, 700, 7, INK, "center", sans, bw - 3);
+      const qtxt = I.map(p => { const q = (x.q || [])[p.i] || 0; return (I.length > 1 ? Z().money(p.price).replace(/\s?Ar$/, "") + ": " : "") + String(q).replace(".", ",") + (p.unit && p.unit !== "isa" ? " " + p.unit : ""); }).join("   ");
+      text(x0 + 2.5, by + 12.6, (I[0].decimal ? "Kilao: " : "Isa: "), 400, 6.4, GREY);
+      text(x0 + bw - 2.5, by + 12.6, ordered ? qtxt : "–", 700, 7.4, ordered ? INK : GREY, "right", sans, bw - 12);
+    });
+    // QR + number + delivery date
+    qr("ZAT-" + no, xQ + 2.5, 4.2, 27);
+    text(xQ + 16, 36.6, "N° " + no, 700, 13, INK, "center");
+    const D = C.deliveries || [];
+    if (D.length) {
+      text(xQ + 16, 41.2, "Daty fanaterana:", 700, 6.4, NAVY, "center");
+      D.slice(0, 3).forEach((d, i) => {
+        const yy = 45.2 + i * 3.9, label = d.split("-").reverse().join("/"); font(700, 7); const w = g.measureText(label).width / K + 3.4, x0 = xQ + 16 - w / 2;
+        box(x0, yy - 2.4, 2.5, x.delivery === d);
+        text(x0 + 3.4, yy, label, x.delivery === d ? 700 : 400, 7, x.delivery === d ? NAVY : GREY);
+      });
+      text(xQ + 16, 45.2 + Math.min(3, D.length) * 3.9 + 1.2, "Misaotra betsaka!", 700, 6.4, GOLD, "center");
+    } else text(xQ + 16, 43, "Misaotra betsaka!", 700, 7, GOLD, "center");
+    return c;
+  }
+  function tkFind(n) { return (tkLast && tkLast.n === n) ? tkLast : (tkForm && tkForm.n === n ? tkForm : (tk.tickets || []).find(y => y.n === n)); }
+  /* WhatsApp: the picture goes straight to WhatsApp in the Android app (new APK), or through the phone's share menu
+     in the browser; with neither, the text message is opened in WhatsApp. */
+  async function shareWhatsApp(n) {
+    const x = tkFind(n); if (!x) return;
+    const c = await tkImage(x);
+    if (window.ZAApp && typeof window.ZAApp.shareImage === "function") {
+      window.ZAApp.shareImage(c.toDataURL("image/png").split(",")[1], tkText(x), "whatsapp"); return;
+    }
+    if (await tkShareFile(c, x)) return;
+    const d = String(x.phone || "").replace(/\D/g, ""), intl = /^0\d{9}$/.test(d) ? "261" + d.slice(1) : /^261\d{9}$/.test(d) ? d : "";
+    window.open("https://wa.me/" + intl + "?text=" + encodeURIComponent(tkText(x)), "_blank");
+  }
+  async function tkShareFile(c, x) {
+    const blob = await new Promise(res => c.toBlob(res, "image/png"));
+    const file = window.File ? new File([blob], "e-ticket-" + x.n + ".png", { type: "image/png" }) : null;
+    try { if (file && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: tkText(x) }); return true; } } catch (e) { return true; /* cancelled */ }
+    return false;
+  }
+  /* "Sary": share the picture with any app, or save it */
   async function shareImage(n) {
-    const x = (tkLast && tkLast.n === n) ? tkLast : (tkForm && tkForm.n === n ? tkForm : (tk.tickets || []).find(y => y.n === n));
-    if (!x) return;
-    try { const blob = await tkImage(x); await navigator.share({ files: [new File([blob], "tapakila-" + n + ".png", { type: "image/png" })], text: tkText(x) }); } catch (e) { /* cancelled */ }
+    const x = tkFind(n); if (!x) return;
+    const c = await tkImage(x);
+    if (window.ZAApp && typeof window.ZAApp.shareImage === "function") { window.ZAApp.shareImage(c.toDataURL("image/png").split(",")[1], tkText(x), ""); return; }
+    if (await tkShareFile(c, x)) return;
+    const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = "e-ticket-" + n + ".png"; document.body.appendChild(a); a.click(); a.remove();
   }
   async function newETicket() {
     const { t } = Z();
@@ -376,6 +509,7 @@
         <p class="hint">${t("tk.hint")}</p>
         ${tk.can_manage ? `<a class="linkbtn" href="tapakila.html">📄 ${t("tk.report_link")}</a>` : ""}
       </div>
+      ${tk.can_manage || (data.member.can || {}).broadcast ? tkRemindHTML() : ""}
       <h3>${t("tk.mine")}</h3>
       ${L.length ? `<ul class="tk-list">${L.map(x => `<li><button class="tk-item" data-tk="${esc(x.n)}">
           <span class="tk-no">N° ${esc(x.n)}</span>
@@ -388,12 +522,15 @@
     const x = tkForm, C = tk.cfg, PR = C.products || [];
     const lateP = PR.filter(p => p && p.late);
     return `
-      <form class="card form tk-form" id="tk-form">
+      <form class="card form tk-form${x.locked ? " is-locked" : ""}" id="tk-form">
         <h3>🎟 N° ${esc(x.n)}</h3>
         ${x.claim ? `<p class="alert alert--ok">${t("tk.claim")}</p>` : ""}
         ${x.note === "e-ticket" && !x.buyer ? `<p class="alert alert--ok">${t("tk.e_new", { n: esc(x.n) })}</p>` : ""}
         ${x.buyer && x.code !== "held" ? `<div class="tk-share-box">${tkShareHTML(x)}</div>` : ""}
-        ${x.member_name && x.member_id !== data.member.id ? `<p class="hint">${t("tk.held_by", { name: esc(x.member_name) })}</p>` : ""}
+        ${!x.locked && x.member_name && x.member_id && x.member_id !== data.member.id ? `<p class="alert alert--info tk-other">${t("tk.for_other", { name: esc(x.member_name) })}</p>` : ""}
+        ${x.entered_by && x.entered_by.indexOf(data.member.name) !== 0 ? `<p class="hint">${t("tk.entered_by", { name: esc(x.entered_by) })}</p>` : ""}
+        ${x.locked ? `<p class="alert alert--err">🔒 ${t("tk.locked", { name: esc(x.member_name || "?") })}</p>` : ""}
+        <fieldset class="tk-fields"${x.locked ? " disabled" : ""}>
         <div><label>${t("tk.buyer")} <span class="req">*</span></label><input name="buyer" maxlength="120" value="${esc(x.buyer || "")}" autocomplete="off"></div>
         <div><label>${t("tk.phone")}</label><input name="phone" type="tel" inputmode="tel" value="${esc(x.phone || "")}" placeholder="034 00 000 00"></div>
         <fieldset class="tk-prod"><legend>${t("tk.products")}</legend>
@@ -410,8 +547,9 @@
           <div class="inline"><input name="paid" type="number" inputmode="numeric" min="0" step="500" value="${x.paid ? esc(x.paid) : ""}" placeholder="0">
           <button class="btn btn--outline btn--small" type="button" data-tk-full>${t("tk.paid_all")}</button></div></div>
         <div><label>${t("tk.note")}</label><input name="note" maxlength="300" value="${esc(x.note || "")}"></div>
+        </fieldset>
         ${tkErr ? `<div class="alert alert--err">${esc(tkErr)}</div>` : ""}
-        <div class="inline"><button class="btn btn--gold" type="submit" ${tkBusy ? "disabled" : ""}>${tkBusy ? t("common.loading") : t("e.save")}</button>
+        <div class="inline">${x.locked ? "" : `<button class="btn btn--gold" type="submit" ${tkBusy ? "disabled" : ""}>${tkBusy ? t("common.loading") : t("e.save")}</button>`}
           <button class="btn btn--outline" type="button" data-tk-cancel>${t("m.confirm_no")}</button></div>
       </form>`;
   }
@@ -425,7 +563,7 @@
     tkBusy = true; render();
     try {
       const r = await api("ticket_get", { n });
-      if (r.ok) { tkForm = Object.assign({}, r.ticket, { claim: !!r.claim || r.ticket.code === "free" }); if (r.cfg) tk.cfg = r.cfg; }
+      if (r.ok) { tkForm = Object.assign({}, r.ticket, { claim: !!r.claim || r.ticket.code === "free", locked: !!r.locked }); if (r.cfg) tk.cfg = r.cfg; }
       else if (r.error === "not_yours") tkErr = t("tk.not_yours", { n, name: r.holder || "?" });
       else if (r.error === "session_expired") { tkBusy = false; return logout("m.session_expired"); }
       else tkErr = t("m.error");
@@ -454,6 +592,7 @@
         tkMsg = t("tk.saved", { n: r.ticket.n }); tkForm = null; tkLast = r.ticket;
       } else if (r.error === "not_yours") tkErr = t("tk.not_yours", { n: x.n, name: r.holder || "?" });
       else if (r.error === "missing_buyer") tkErr = t("tk.need_buyer");
+      else if (r.error === "sold_locked") { tkErr = t("tk.locked", { name: r.holder || "?" }); tkForm.locked = true; }
       else if (r.error === "session_expired") { tkBusy = false; return logout("m.session_expired"); }
       else tkErr = t("m.error");
     } catch (e) { tkErr = t("tk.offline"); }
@@ -496,7 +635,7 @@
   /* ---------- messages (Hafatra) ----------
      Every SMS / app notification sent to the member is kept in the Sheet
      (tab "Hafatra"); here the member reads and deletes them. */
-  const KIND_ICO = { fivoriana: "📅", hamonjy: "⛪", hafa: "📢", asa: "✅", fitaovana: "🧰", tsingerintaona: "🎂" };
+  const KIND_ICO = { fivoriana: "📅", hamonjy: "⛪", hafa: "📢", asa: "✅", fitaovana: "🧰", tsingerintaona: "🎂", tapakila: "🎟" };
   let openMsg = null;          // message shown in full
   let delMsg = null;           // message waiting for "delete?" confirmation ("read" = all read ones)
   function msgs() { return (data && data.messages) || []; }
@@ -1294,6 +1433,7 @@
 
   function doneButton(x) {
     const { t, esc } = Z();
+    if (x.auto) return `<button class="btn btn--gold btn--small" data-tab="tickets">🎟 ${t("tk.open_tickets")}</button>`;   // closes by itself
     return confirmTask === x.id
       ? `<div class="confirm"><span>${t("m.confirm_done")}</span>
            <button class="btn btn--gold btn--small" data-confirm="${esc(x.id)}" ${busy ? "disabled" : ""}>${t("m.confirm_yes")}</button>
@@ -1491,7 +1631,9 @@
     on("[data-tk-reload]", "click", () => { tkErr = ""; tk = null; render(); });
     on("[data-tk-scan]", "click", scanTicket);
     on("[data-tk-new]", "click", newETicket);
+    on("[data-tk-rem]", "click", e => tkRemind(e.currentTarget.dataset.tkRem));
     on("[data-tk-img]", "click", e => shareImage(e.currentTarget.dataset.tkImg));
+    on("[data-tk-wa]", "click", e => shareWhatsApp(e.currentTarget.dataset.tkWa));
     on("[data-tk]", "click", e => { tkLast = null; openTicket(e.currentTarget.dataset.tk); });
     on("[data-tk-cancel]", "click", () => { tkForm = null; tkErr = ""; render(); });
     const tkn = root.querySelector("#tk-num");
@@ -1503,7 +1645,7 @@
       [0, 1, 2, 3].forEach(i => { if (tkf.elements["q" + i]) tkf.elements["q" + i].addEventListener("input", upd); });
       if (tkf.elements.late) tkf.elements.late.addEventListener("change", upd);
       tkf.querySelector("[data-tk-full]").addEventListener("click", () => { tkf.elements.paid.value = cur() || ""; });
-      tkf.addEventListener("submit", e => { e.preventDefault(); saveTicket(tkf); });
+      tkf.addEventListener("submit", e => { e.preventDefault(); if (!tkForm.locked) saveTicket(tkf); });
     }
     on("#fees-q", "input", () => filterFees(root));
     on("#fees-unpaid", "change", () => filterFees(root));

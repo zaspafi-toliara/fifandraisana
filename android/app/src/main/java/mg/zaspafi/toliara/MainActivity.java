@@ -187,6 +187,40 @@ public class MainActivity extends Activity {
             return t;
         }
 
+        /** E-ticket: the page sends a PNG picture (base64); it is shared to WhatsApp (target "whatsapp") or any app. */
+        @JavascriptInterface
+        public void shareImage(final String base64, final String text, final String target) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        File dir = new File(getCacheDir(), "shared");
+                        if (!dir.exists()) dir.mkdirs();
+                        File f = new File(dir, "e-ticket.png");
+                        java.io.FileOutputStream out = new java.io.FileOutputStream(f);
+                        out.write(android.util.Base64.decode(base64, android.util.Base64.DEFAULT));
+                        out.close();
+                        Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".files", f);
+                        Intent i = new Intent(Intent.ACTION_SEND);
+                        i.setType("image/png");
+                        i.putExtra(Intent.EXTRA_STREAM, uri);
+                        if (text != null && !text.isEmpty()) i.putExtra(Intent.EXTRA_TEXT, text);
+                        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        i.setClipData(android.content.ClipData.newRawUri("e-ticket", uri));
+                        if ("whatsapp".equals(target)) {
+                            for (String pkg : new String[]{"com.whatsapp", "com.whatsapp.w4b"}) {
+                                try { i.setPackage(pkg); startActivity(i); return; } catch (ActivityNotFoundException e) { /* try the next one */ }
+                            }
+                            i.setPackage(null);
+                        }
+                        startActivity(Intent.createChooser(i, "Alefaso ny e-ticket"));
+                    } catch (Exception e) {
+                        android.widget.Toast.makeText(MainActivity.this, "Tsy nety ny fizarana sary", android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                }
+            });
+        }
+
         @JavascriptInterface
         public String device() {
             return Build.MANUFACTURER + " " + Build.MODEL + " (Android " + Build.VERSION.RELEASE + ")";

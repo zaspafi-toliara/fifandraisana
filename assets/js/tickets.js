@@ -284,6 +284,11 @@
     save(doc, "tapakila-" + tkNo(from) + "-" + tkNo(to) + ".pdf");
   }
 
+  /* seller, and who typed the sale when it was someone else: "Rakoto ← Rabe" */
+  function sellerCell(t) {
+    const by = String(t.entered_by || "").replace(/\s*\(ZA-\d+\)$/, "");
+    return t.member_name + (by && by !== t.member_name ? " ← " + by : "");
+  }
   /* ---------- report PDF ---------- */
   const ST_LABEL = { held: "Tsy mbola lafo", unpaid: "Tsy voaloa", part: "Ampahany", paid: "Voaloa", back: "Naverina" };
   function products(t) {
@@ -365,10 +370,11 @@
            { w: 22, t: "Tokony haloa", al: "r" }, { w: 19, t: "Voaloa", al: "r" }, { w: W - 163, t: "Ambiny", al: "r" }],
       s.members.map(g => ({ cells: [g.id, g.name, g.taken, g.sold, g.unpaid, ar(g.due), ar(g.paid), ar(g.due - g.paid)] }))
         .concat([{ cells: ["", "Fitambarany", s.tickets, s.sold, s.members.reduce((a, g) => a + g.unpaid, 0), ar(s.due), ar(s.paid), ar(s.due - s.paid)], bold: true }]), { fs: 7.5 });
-    T(M, y, "4. Ny tapakila tsirairay", "B", 10, NAVY); y += 3;
+    T(M, y, "4. Ny tapakila tsirairay", "B", 10, NAVY);
+    T(M + W, y, "Mpivarotra ← nampiditra (raha olon-kafa no nampiditra ny varotra)", "R", 6.8, GREY, "r"); y += 3;
     table([{ w: 11, t: "N°" }, { w: 26, t: "Mpivarotra" }, { w: 26, t: "Mpividy" }, { w: 20, t: "Finday" }, { w: 11, t: "Fanat." }, { w: 36, t: "Vokatra" },
            { w: 14, t: "Haloa", al: "r" }, { w: 14, t: "Voaloa", al: "r" }, { w: W - 158, t: "Sata" }],
-      report.tickets.map(t => ({ cells: [t.n, t.member_name, t.buyer, t.phone, dm(t.delivery), products(t), t.due ? ar(t.due) : "", t.paid ? ar(t.paid) : "", ST_LABEL[t.code] || t.status] })), { fs: 6.6 });
+      report.tickets.map(t => ({ cells: [t.n, sellerCell(t), t.buyer, t.phone, dm(t.delivery), products(t), t.due ? ar(t.due) : "", t.paid ? ar(t.paid) : "", ST_LABEL[t.code] || t.status] })), { fs: 6.6 });
     footer();
     save(doc, "tatitra-tapakila-" + report.date.slice(0, 10) + ".pdf");
   }
@@ -437,7 +443,7 @@
       grid(rh);
       let x = M;
       const val = { n: t.n, buyer: t.buyer, phone: t.phone, due: ar(t.due), paid: t.paid ? ar(t.paid) : "", rest: t.due - t.paid > 0 ? ar(t.due - t.paid) : "voaloa",
-                    seller: t.member_name, note: [t.late ? "aloa " + (cfg.late_label || "tara") : "", t.note && t.note !== "e-ticket" ? t.note : ""].filter(Boolean).join(" · ") };
+                    seller: sellerCell(t), note: [t.late ? "aloa " + (cfg.late_label || "tara") : "", t.note && t.note !== "e-ticket" ? t.note : ""].filter(Boolean).join(" · ") };
       prods.forEach(p => { const q = (t.q || [])[p.i]; val["q" + p.i] = q ? String(q).replace(".", ",") : ""; });
       cols.forEach(c => {
         if (c.k === "box") { doc.setDrawColor(60, 60, 60); doc.setLineWidth(0.3); doc.rect(x + c.w / 2 - 1.8, y + rh / 2 - 1.8, 3.6, 3.6, "S"); }
