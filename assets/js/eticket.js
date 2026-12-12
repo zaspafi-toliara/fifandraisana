@@ -35,7 +35,7 @@
     const qr = (txt, x0, y0, size) => { if (!window.qrcode) return; const q = window.qrcode(0, "M"); q.addData(txt); q.make(); const n = q.getModuleCount(), cell = mm(size) / n;
       g.fillStyle = "#000"; for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(mm(x0) + k * cell, mm(y0) + r * cell, cell + 0.6, cell + 0.6); };
     const box = (x0, y0, s, on) => { g.strokeStyle = INK; g.lineWidth = mm(0.22); g.strokeRect(mm(x0), mm(y0), mm(s), mm(s)); if (on) { text(x0 + s / 2, y0 + s * 0.85, "✓", 700, 9, NAVY, "center"); } };
-    const STUB = 50, xS = 1.5, xM = STUB + 2.5, xQ = TW - 33, mainW = xQ - xM - 2;
+    const STUB = 50, xS = 1.5, xM = STUB + 2.5, xQ = TW - 25, mainW = xQ - xM - 2, qc = xQ + 12;
     // frame, stub tint, perforation
     rr(0.8, 1, TW - 1.6, TH - 2, 2.2); g.fillStyle = "#f6f8fd"; g.fill();
     g.fillStyle = "#fff"; g.fillRect(mm(STUB), mm(1.15), mm(TW - STUB - 1), mm(TH - 2.3));
@@ -72,40 +72,40 @@
     text(xM + mainW / 2, 20.4, String(C.title || "").replace(/'/g, "’").toUpperCase(), 700, 12.5, NAVY, "center", serif, mainW);
     line(xM + mainW / 2 - 28, 22.2, xM + mainW / 2 + 28, 22.2, GOLD, 0.4);
     if (C.text) {
-      let fs = 6.6, lines;
+      let fs = 8.2, lines;
       const wrapT = () => { font(400, fs); const words = String(C.text).split(/\s+/), out = []; let cur = "";
         words.forEach(w => { const nx = cur ? cur + " " + w : w; if (cur && g.measureText(nx).width / K > mainW) { out.push(cur); cur = w; } else cur = nx; }); if (cur) out.push(cur); return out; };
-      lines = wrapT(); while (lines.length > 4 && fs > 5.4) { fs -= 0.2; lines = wrapT(); }
-      lines.slice(0, 5).forEach((l, i) => text(xM + mainW / 2, 25.6 + i * fs * 0.3528 * 1.18, l, 400, fs, INK, "center"));
+      lines = wrapT(); while (lines.length > 5 && fs > 6) { fs -= 0.2; lines = wrapT(); }
+      lines.slice(0, 5).forEach((l, i) => text(xM + mainW / 2, 26.2 + i * fs * 0.3528 * 1.2, l, 400, fs, INK, "center"));
     }
     // product boxes with the quantities ordered
     const L = P.map((p, i) => p && Object.assign({ i }, p)).filter(Boolean), B = [];
     L.forEach(p => { const first = p.name.split(" ")[0].toLowerCase(), prev = B[B.length - 1];
       if (prev && prev.key === first && prev.items.length < 2 && L.length > 3 && !p.late && !prev.items[0].late) prev.items.push(p); else B.push({ key: first, items: [p] }); });
-    const by = TH - 18.2, bh = 14.6, gap = 1.6, bw = B.length ? (mainW - (B.length - 1) * gap) / B.length : mainW;
+    const bh = 10.4, by = TH - 2.3 - bh, gap = 1.6, bw = B.length ? (mainW - (B.length - 1) * gap) / B.length : mainW;
     B.forEach((b, i) => {
       const x0 = xM + i * (bw + gap), I = b.items, ordered = I.some(p => (x.q || [])[p.i] > 0);
-      rr(x0, by, bw, bh, 1.5); g.fillStyle = ordered ? "#fff4cf" : CREAM; g.fill(); g.strokeStyle = GOLD; g.lineWidth = mm(ordered ? 0.6 : 0.3); g.stroke();
+      rr(x0, by, bw, bh, 1.3); g.fillStyle = ordered ? "#fff4cf" : CREAM; g.fill(); g.strokeStyle = GOLD; g.lineWidth = mm(ordered ? 0.6 : 0.3); g.stroke();
       const unit = I[0].unit && I[0].unit !== "isa" ? " / " + I[0].unit : "";
-      text(x0 + bw / 2, by + 3.9, I.length > 1 ? I[0].name.split(" ")[0] : I[0].name, 700, 7.6, NAVY, "center", sans, bw - 2.5);
-      text(x0 + bw / 2, by + 7.4, I.map(p => (x.late && p.late ? money(p.late) : money(p.price))).join("  na  ") + unit, 700, 7, INK, "center", sans, bw - 3);
+      text(x0 + bw / 2, by + 3.2, I.length > 1 ? I[0].name.split(" ")[0] : I[0].name, 700, 6.8, NAVY, "center", sans, bw - 2.5);
+      text(x0 + bw / 2, by + 6.0, I.map(p => (x.late && p.late ? money(p.late) : money(p.price))).join("  na  ") + unit, 700, 6.2, INK, "center", sans, bw - 3);
       const qtxt = I.map(p => { const q = (x.q || [])[p.i] || 0; return (I.length > 1 ? money(p.price).replace(/\s?Ar$/, "") + ": " : "") + String(q).replace(".", ",") + (p.unit && p.unit !== "isa" ? " " + p.unit : ""); }).join("   ");
-      text(x0 + 2.5, by + 12.6, (I[0].decimal ? "Kilao: " : "Isa: "), 400, 6.4, GREY);
-      text(x0 + bw - 2.5, by + 12.6, ordered ? qtxt : "–", 700, 7.4, ordered ? INK : GREY, "right", sans, bw - 12);
+      text(x0 + 2.2, by + bh - 1.3, (I[0].decimal ? "Kilao: " : "Isa: "), 400, 5.8, GREY);
+      text(x0 + bw - 2.2, by + bh - 1.3, ordered ? qtxt : "–", 700, 6.8, ordered ? INK : GREY, "right", sans, bw - 12);
     });
     // QR + number + delivery date
-    qr("ZAT-" + no, xQ + 2.5, 4.2, 27);
-    text(xQ + 16, 36.6, "N° " + no, 700, 13, INK, "center");
+    qr("ZAT-" + no, qc - 7.5, 3.4, 15);
+    text(qc, 23.6, "N° " + no, 700, 11.5, INK, "center");
     const D = C.deliveries || [];
     if (D.length) {
-      text(xQ + 16, 41.2, "Daty fanaterana:", 700, 6.4, NAVY, "center");
+      text(qc, 29.8, "Daty fanaterana:", 700, 6.2, NAVY, "center");
       D.slice(0, 3).forEach((d, i) => {
-        const yy = 45.2 + i * 3.9, label = d.split("-").reverse().join("/"); font(700, 7); const w = g.measureText(label).width / K + 3.4, x0 = xQ + 16 - w / 2;
+        const yy = 34.4 + i * 4.1, label = d.split("-").reverse().join("/"); font(700, 7); const w = g.measureText(label).width / K + 3.4, x0 = qc - w / 2;
         box(x0, yy - 2.4, 2.5, x.delivery === d);
         text(x0 + 3.4, yy, label, x.delivery === d ? 700 : 400, 7, x.delivery === d ? NAVY : GREY);
       });
-      text(xQ + 16, 45.2 + Math.min(3, D.length) * 3.9 + 1.2, "Misaotra betsaka!", 700, 6.4, GOLD, "center");
-    } else text(xQ + 16, 43, "Misaotra betsaka!", 700, 7, GOLD, "center");
+      text(qc, TH - 4, "Misaotra betsaka!", 700, 6.4, GOLD, "center");
+    } else text(qc, 31, "Misaotra betsaka!", 700, 7, GOLD, "center");
     return c;
   }
 

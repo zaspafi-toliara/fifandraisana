@@ -134,7 +134,7 @@
   /* one ticket, top at y0 */
   function ticketOps(o, n, y0) {
     const no = tkNo(n);
-    const xS = X0 + 1.5, xM = X0 + STUB + 2.5, xQ = X0 + TK_W - 33, mainW = xQ - xM - 2;
+    const xS = X0 + 1.5, xM = X0 + STUB + 2.5, xQ = X0 + TK_W - 25, mainW = xQ - xM - 2, qc = xQ + 12;   // right column: small QR
     const hasLate = (cfg.products || []).some(p => p && p.late);
     // frame and stub tint
     o.rect(X0 + 0.8, y0 + 1, TK_W - 1.6, TK_H - 2, { fill: [246, 248, 253], stroke: GOLD, lw: 0.35, r: 2.2 });
@@ -184,38 +184,38 @@
     o.text(xM + mainW / 2, y0 + 20.4, title, "T", ts, NAVY, "c");
     o.line(xM + mainW / 2 - 28, y0 + 22.2, xM + mainW / 2 + 28, y0 + 22.2, { c: GOLD, lw: 0.4 });
     // text (shrinks to fit 4 lines)
-    let fs = 6.6, lines = wrap(cfg.text, "R", fs, mainW);
-    while (lines.length > 4 && fs > 5.4) { fs -= 0.2; lines = wrap(cfg.text, "R", fs, mainW); }
-    const lh = fs * PT * 1.18;
-    lines.slice(0, 5).forEach((l, i) => o.text(xM + mainW / 2, y0 + 25.6 + i * lh, l, "R", fs, INK, "c"));
+    let fs = 8.2, lines = wrap(cfg.text, "R", fs, mainW);
+    while (lines.length > 5 && fs > 6) { fs -= 0.2; lines = wrap(cfg.text, "R", fs, mainW); }
+    const lh = fs * PT * 1.2;
+    lines.slice(0, 5).forEach((l, i) => o.text(xM + mainW / 2, y0 + 26.2 + i * lh, l, "R", fs, INK, "c"));
     // products: one box each (1–4)
     const B = boxes(), note = B.some(z => z.note);
-    const by = y0 + TK_H - 18.2, bh = 14.6, gap = 1.6, bw = B.length ? (mainW - (B.length - 1) * gap) / B.length : mainW;
+    const bh = note ? 11.6 : 10, by = y0 + TK_H - 2.3 - bh, gap = 1.6, bw = B.length ? (mainW - (B.length - 1) * gap) / B.length : mainW;
     B.forEach((b, i) => {
       const x = xM + i * (bw + gap);
-      o.rect(x, by, bw, bh, { fill: CREAM, stroke: GOLD, lw: 0.3, r: 1.5 });
-      o.text(x + bw / 2, by + (note ? 3.7 : 4.2), b.name, "B", fitText(b.name, "B", 7.6, bw - 2.5, 5), NAVY, "c");
-      o.text(x + bw / 2, by + (note ? 7.0 : 8.1), b.price, "B", fitText(b.price, "B", 7, bw - 3, 5), INK, "c");
-      if (b.note) o.text(x + bw / 2, by + 9.7, b.note, "R", fitText(b.note, "R", 5.4, bw - 2.5, 4), GREY, "c");
-      const ly = by + (note ? 13.0 : 12.2);
-      const w = o.text(x + 2.5, ly, b.qty, "R", 6.3);
-      dotted(o, x + 3.5 + w, x + bw - 2.5, ly);
+      o.rect(x, by, bw, bh, { fill: CREAM, stroke: GOLD, lw: 0.3, r: 1.3 });
+      o.text(x + bw / 2, by + 3.1, b.name, "B", fitText(b.name, "B", 6.8, bw - 2.5, 4.5), NAVY, "c");
+      o.text(x + bw / 2, by + 5.9, b.price, "B", fitText(b.price, "B", 6.2, bw - 3, 4.5), INK, "c");
+      if (b.note) o.text(x + bw / 2, by + 8.0, b.note, "R", fitText(b.note, "R", 4.8, bw - 2.5, 3.8), GREY, "c");
+      const ly = by + bh - 1.4;
+      const w = o.text(x + 2.2, ly, b.qty, "R", 5.8);
+      dotted(o, x + 3.2 + w, x + bw - 2.2, ly);
     });
     // QR + number
-    o.qr("ZAT-" + no, xQ + 2.5, y0 + 4.2, 27);
-    o.text(xQ + 16, y0 + 36.6, "N° " + no, "B", 13, INK, "c");
+    o.qr("ZAT-" + no, qc - 7.5, y0 + 3.4, 15);
+    o.text(qc, y0 + 23.6, "N° " + no, "B", 11.5, INK, "c");
     if (dels().length) {
-      o.text(xQ + 16, y0 + 41.2, "Daty fanaterana:", "B", 6.4, NAVY, "c");
+      o.text(qc, y0 + 29.8, "Daty fanaterana:", "B", 6.2, NAVY, "c");
       dels().forEach((d, i) => {
-        const y = y0 + 45.2 + i * 3.9, label = dmy(d), w = width(label, "B", 7) + 3.4, x = xQ + 16 - w / 2;
+        const y = y0 + 34.4 + i * 4.1, label = dmy(d), w = width(label, "B", 7) + 3.4, x = qc - w / 2;
         o.rect(x, y - 2.4, 2.5, 2.5, { stroke: INK, lw: 0.22 });
         o.text(x + 3.4, y, label, "B", 7, INK);
       });
-      o.text(xQ + 16, y0 + 45.2 + dels().length * 3.9 + 1.2, "Misaotra betsaka!", "B", 6.4, GOLD, "c");
+      o.text(qc, y0 + TK_H - 4, "Misaotra betsaka!", "B", 6.4, GOLD, "c");
     } else {
-      o.text(xQ + 16, y0 + 42.6, "Misaotra betsaka!", "B", 7, GOLD, "c");
-      o.text(xQ + 16, y0 + 46.4, "Tahirizo ity tapakila ity", "R", 5.6, GREY, "c");
-      o.text(xQ + 16, y0 + 49.4, "ho porofon'ny kaomandinao.", "R", 5.6, GREY, "c");
+      o.text(qc, y0 + 31, "Misaotra betsaka!", "B", 7, GOLD, "c");
+      o.text(qc, y0 + 35, "Tahirizo ity tapakila ity", "R", 5.4, GREY, "c");
+      o.text(qc, y0 + 38, "ho porofon'ny kaomandinao.", "R", 5.4, GREY, "c");
     }
   }
   function pageOps(numbers) {
