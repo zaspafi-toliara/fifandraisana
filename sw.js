@@ -5,7 +5,7 @@
    - Pages, CSS, JS, texts: downloaded fresh when the connection is good; if
      the network is slow (more than 4 s) or off, the saved copy is shown.
    - Apps Script (the Sheet) is never cached here. */
-const CACHE = "zaspafi-v33";
+const CACHE = "zaspafi-v34";
 // Change the number above when you replace a photo or logo with the same name.
 const SHELL = [
   // public pages; the staff files are listed in STAFF below
@@ -23,7 +23,7 @@ const TIMEOUT = 4000;
 // whenever they are opened online.
 const STAFF = [
   "fampidirana.html", "karatra.html", "mpikambana.html",
-  "assets/js/entry.js", "assets/js/cards.js", "assets/js/members.js",
+  "assets/js/entry.js", "assets/js/cards.js", "assets/js/members.js", "assets/js/eticket.js",
   "assets/vendor/qrcode.js", "assets/vendor/html5-qrcode.min.js"
 ];
 

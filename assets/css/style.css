@@ -1069,3 +1069,6 @@ html[data-theme="dark"] .tk-chips li { background: #252d3d; }
 .ptr.is-busy { transform: translate(-50%, 60px) !important; }
 .ptr.is-busy .ptr__ico { animation: ptr-spin .8s linear infinite; }
 @keyframes ptr-spin { to { transform: rotate(360deg); } }
+.tk-del-e { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tk-danger { background: #c0392b; color: #fff; border: 0; }
+.tk-danger-link { color: #c0392b; }

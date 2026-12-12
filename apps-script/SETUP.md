@@ -406,3 +406,8 @@ Welcome SMS for new members now reads: "Tongasoa atao amin'ny fikambanana ZA SPa
   **Hampahatsiahy ny mpivarotra** → shows who still has unsold tickets and an example, then sends each one his/her own
   message (SMS + Hafatra + notification). Text: Fikirana → **SMS: tapakila – fampahatsiahivana**
   ({anarana} {isa} {laharana} {tsy_voaloa} {lohateny}).
+- **E-ticket link**: when the phone cannot share the picture (app older than the e-ticket update, or a computer), the
+  WhatsApp message contains a link `…/eticket.html#…` that shows the e-ticket picture to the buyer (the data is inside the
+  link; nothing is stored on a server). With the new APK the picture itself is sent.
+- **Delete an empty e-ticket** made by mistake: open it (Hafa > Tapakila) → **🗑 Fafao ity e-ticket foana ity**. Only e-tickets
+  with no buyer and nothing paid; by the member who has it or the Birao / Mpitahiry vola. The row is removed from Tapakila.

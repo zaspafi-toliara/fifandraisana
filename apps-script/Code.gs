@@ -418,6 +418,7 @@ function doPost(e) {
       case "ticket_get":      return json_(withMember_(body, ticketGet_));
       case "ticket_sell":     return json_(withMember_(body, ticketSell_));
       case "ticket_new":      return json_(withMember_(body, ticketNew_));
+      case "ticket_delete":   return json_(withMember_(body, ticketDelete_));
       case "tickets_remind":  return json_(withMember_(body, ticketsRemind_));
       case "tickets_report":  return json_(withMember_(body, ticketsReport_));
       case "logout":      logout_(body.token); return json_({ ok: true });
@@ -1640,6 +1641,26 @@ function ticketNew_(m) {
   const out = ticketOut_(t); out.code = "held";
   safeTicketTasks_([out.member_id]);
   return { ok: true, ticket: out, cfg: ticketCfg_() };
+}
+
+/* Members' page: remove an empty e-ticket made by mistake (no buyer, nothing sold).
+   Only e-tickets (note "e-ticket"), by the member who has it or the Birao / Mpitahiry vola. */
+function ticketDelete_(m, b) {
+  const n = ticketNo_(b.n);
+  if (!n) return { ok: false, error: "bad_ticket" };
+  const lock = LockService.getScriptLock(); lock.waitLock(15000);
+  let who = "";
+  try {
+    const t = ticketRows_().find(x => x.n === n);
+    if (!t) return { ok: false, error: "not_found" };
+    if (t.note !== "e-ticket" || t.buyer || t.due > 0 || t.paid > 0 || t.code !== "held") return { ok: false, error: "not_empty" };
+    if (t.member_id !== String(m["ID"]).trim() && !rights_(m).tickets) return { ok: false, error: "forbidden" };
+    ticketsSheet_().deleteRow(t.row);
+    who = t.member_id;
+    sheet_("log").appendRow([new Date(), m["Anarana feno"], "ticket_delete", "e-ticket " + n, "tkd|" + Utilities.getUuid()]);
+  } finally { lock.releaseLock(); }
+  safeTicketReport_(); safeTicketTasks_([who]);
+  return { ok: true };
 }
 
 /* A sold ticket can be changed only by its seller (e.g. a later payment) and by the Birao / Mpitahiry vola */

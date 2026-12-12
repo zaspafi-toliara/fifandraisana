@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="mg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>E-ticket – ZA SPaFi Toliara</title>
+<link rel="icon" href="assets/img/favicon.png">
+<style>
+  body { margin: 0; font-family: Arial, sans-serif; background: #f4f1ea; color: #1e1e1e; }
+  header { background: #1b3a8a; color: #fff; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 4px solid #b88c1a; }
+  header img { width: 44px; height: 44px; border-radius: 50%; background: #fff; }
+  header b { font-size: 20px; font-family: Georgia, serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 18px 12px 40px; text-align: center; }
+  canvas, img.et { width: 100%; height: auto; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.15); background: #fff; }
+  .btn { display: inline-block; margin: 18px 6px 0; padding: 12px 22px; border-radius: 999px; border: 0; background: #b88c1a; color: #fff; font-weight: 700; font-size: 16px; text-decoration: none; cursor: pointer; }
+  p { color: #555; }
+</style>
+</head>
+<body>
+<header><img src="assets/img/logo-192.png" alt=""><b>ZA SPaFi Toliara</b></header>
+<main>
+  <div id="et"><p>Mampiditra…</p></div>
+  <p>Tahirizo ity e-ticket ity ho porofon'ny kaomandinao. Misaotra betsaka!</p>
+</main>
+<script src="assets/vendor/qrcode.js"></script>
+<script src="assets/js/eticket.js"></script>
+<script>
+(async function () {
+  const box = document.getElementById("et");
+  const money = n => Math.round(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " Ar";
+  try {
+    const { x, C } = window.ZAETicket.unpack(location.hash.slice(1));
+    const c = await window.ZAETicket.draw(x, C, { money });
+    const url = c.toDataURL("image/png");
+    box.innerHTML = "";
+    const im = new Image(); im.className = "et"; im.src = url; im.alt = "E-ticket N° " + x.n; box.appendChild(im);
+    const a = document.createElement("a"); a.className = "btn"; a.href = url; a.download = "e-ticket-" + x.n + ".png"; a.textContent = "⬇ Tahirizo ny sary";
+    box.appendChild(a);
+    document.title = "E-ticket N° " + x.n + " – ZA SPaFi Toliara";
+  } catch (e) { box.innerHTML = "<p>Tsy hita ny e-ticket. Anontanio ny mpivarotra.</p>"; }
+})();
+</script>
+</body>
+</html>
