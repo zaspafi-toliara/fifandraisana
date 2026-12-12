@@ -10,6 +10,9 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
+import androidx.core.content.FileProvider;
+import java.io.File;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -37,10 +40,13 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE = 1;
     private static final int REQ_CAMERA = 2;
     private static final int REQ_NOTIF = 3;
+    private static final int REQ_PHOTO = 4;          // camera app (take a photo)
+    private static final int REQ_PHOTO_PERM = 5;     // camera permission before taking a photo
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private PermissionRequest pendingPermission;
+    private Uri photoUri;                            // where the camera app writes the photo
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -88,6 +94,14 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
+                // <input capture="user">: "take a photo" button → open the camera directly
+                if (params.isCaptureEnabled()) {
+                    if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_PHOTO_PERM);
+                        return true;
+                    }
+                    if (openCamera()) return true;
+                }
                 try {
                     startActivityForResult(params.createIntent(), REQ_FILE);
                 } catch (ActivityNotFoundException e) {
@@ -199,8 +213,47 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Opens the phone's camera app; the photo is written to our cache folder and given to the page. */
+    private boolean openCamera() {
+        try {
+            File dir = new File(getCacheDir(), "photos");
+            if (!dir.exists()) dir.mkdirs();
+            File f = new File(dir, "photo-" + System.currentTimeMillis() + ".jpg");
+            photoUri = FileProvider.getUriForFile(this, getPackageName() + ".files", f);
+            Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            i.putExtra(MediaStore.EXTRA_OUTPUT, photoUri);
+            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            i.setClipData(android.content.ClipData.newRawUri("photo", photoUri));   // older Androids need this for the permission
+            startActivityForResult(i, REQ_PHOTO);
+            return true;
+        } catch (Exception e) {
+            photoUri = null;
+            return false;
+        }
+    }
+
+    /** Camera not available: fall back to the gallery. */
+    private void openGallery() {
+        try {
+            Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("image/*");
+            startActivityForResult(i, REQ_FILE);
+        } catch (ActivityNotFoundException e) {
+            if (fileCallback != null) { fileCallback.onReceiveValue(null); fileCallback = null; }
+        }
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_PHOTO) {
+            if (fileCallback != null) {
+                fileCallback.onReceiveValue(resultCode == RESULT_OK && photoUri != null ? new Uri[]{photoUri} : null);
+                fileCallback = null;
+            }
+            photoUri = null;
+            return;
+        }
         if (requestCode == REQ_FILE) {
             if (fileCallback != null) {
                 fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
@@ -213,6 +266,11 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        if (requestCode == REQ_PHOTO_PERM) {
+            boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+            if (!(ok && openCamera())) openGallery();   // refused: the member can still choose a picture
+            return;
+        }
         if (requestCode == REQ_CAMERA && pendingPermission != null) {
             boolean all = results.length > 0;
             for (int r : results) if (r != PackageManager.PERMISSION_GRANTED) all = false;

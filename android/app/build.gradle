@@ -56,4 +56,6 @@ dependencies {
     // Firebase 33.x still supports Android 5.0 (minSdk 21)
     implementation platform('com.google.firebase:firebase-bom:33.7.0')
     implementation 'com.google.firebase:firebase-messaging'
+    // FileProvider: gives the camera app a place to save the photo
+    implementation 'androidx.core:core:1.12.0'
 }

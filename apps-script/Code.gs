@@ -103,6 +103,13 @@ const S = {
     name: "Fikirana",
     headers: ["Fikirana", "Sanda", "Fanazavana"],
     widths:  [260, 120, 420]
+  },
+  tickets: {
+    name: "Tapakila",
+    headers: ["Laharana", "ID mpikambana", "Mpivarotra", "Daty nomena", "Mpividy", "Finday mpividy",
+              "Hena kisoa (kg)", "Cake 5 000", "Cake 10 000", "Gateau crème",
+              "Vola tokony haloa", "Vola voaloa", "Ambiny", "Sata", "Daty namidy", "Fanamarihana", "Nohavaozina", "Daty fanaterana", "Hena aloa tara"],
+    widths:  [80, 110, 180, 100, 180, 120, 100, 80, 80, 90, 120, 110, 100, 170, 100, 220, 140, 120, 110]
   }
 };
 
@@ -140,6 +147,22 @@ const DEFAULT_SETTINGS = [
   ["Hafatra tsingerintaona", "Arahaba tratry ny taona, {anarana}! Ny ZA SPaFi Toliara rehetra dia mirary anao ho tahin'Andriamanitra, ho salama tsara ary ho feno fifaliana amin'ity taona vaovao iainanao ity.",
    "Hafatra alefa (SMS + app) amin'ny andro nahaterahan'ny mpikambana. {anarana} = anarany feno. Avelao ho foana raha tsy handefa."]
 ];
+/* Ticket operation ("Tapakila"): title, text and prices, editable in Fikirana */
+const TICKET_SETTINGS = [
+  ["Tapakila: lohateny", "Opération fety faran'ny taona", "Lohatenin'ny tapakila (fivarotana)"],
+  ["Tapakila: hafatra", "Ho fankalazana izao fetin'ny faran'ny taona izao, ny ZA SPaFi Toliara dia manolotra anao ireto tolotra 3 ireto: Opération Gateau, Cake ary Hena kisoa, izay azonao andraisana anjara tsirairay na miaraka ihany koa. Izany no atao mba ho fanampiana ny hoenti-manana amin'ny fanatanterahanay ny asa fitoriana ny filazantsara.",
+   "Lahatsoratra eo amin'ny tapakila"],
+  ["Tapakila: hena kisoa (Ar/kg)", 17000, "Vidin'ny hena kisoa isaky ny kilao"],
+  ["Tapakila: hena kisoa aloa tara (Ar/kg)", 20000, "Vidin'ny hena kisoa isaky ny kilao raha aloa tara (jereo ny fikirana manaraka). 0 = tsy misy"],
+  ["Tapakila: fotoana aloa tara", "Janoary 2027", "Fotoana handoavana tara ny hena kisoa (aseho eo amin'ny tapakila sy ny app)"],
+  ["Tapakila: cake kely (Ar)", 5000, "Vidin'ny cake kely"],
+  ["Tapakila: cake lehibe (Ar)", 10000, "Vidin'ny cake lehibe"],
+  ["Tapakila: gateau crème (Ar)", 25000, "Vidin'ny gateau crème"],
+  ["Tapakila: daty fanaterana", "2026-12-24, 2026-12-31", "Daty azo isafidianana hanaterana (taona-volana-andro, sarahana amin'ny faingo)"]
+];
+const TICKET_STATUS = { held: "Eny amin'ny mpikambana", unpaid: "Lafo – tsy voaloa", part: "Lafo – voaloa ampahany", paid: "Lafo – voaloa", back: "Naverina" };
+const TICKET_REPORT_SHEET = "Tatitra tapakila";
+
 /* SMS / notification texts that can be changed in the Fikirana tab (column Sanda).
    Words in {braces} are replaced by the real values. An empty cell = the default text below.
    [name in Fikirana, default text, explanation] */
@@ -212,6 +235,7 @@ function onOpen() {
     .addItem("Hameno ID sy PIN tsy ampy", "fillIdsAndPins")
     .addItem("Havaozina ny tatitra ara-bola sy ny kitapo", "rebuildReports")
     .addItem("Hamarino ny fidirana (ID / PIN)", "checkLogin")
+    .addItem("Havaozina ny tatitra tapakila", "rebuildTicketReport")
     .addSeparator()
     .addItem("SMS: ampidiro ny kaonty SMS Gateway", "smsSetCredentials")
     .addItem("SMS: andramo (alefa SMS iray)", "smsTest")
@@ -285,6 +309,9 @@ function setup() {
   ss.getSheetByName(S.wallets.name).getRange(2, 8, rows, 1).setNumberFormat("#,##0");
   dateCol("wallets", "Daty namoronana");
   dateCol("calendar", "Daty");
+  textCol("tickets", "Laharana"); textCol("tickets", "Finday mpividy");
+  dateCol("tickets", "Daty nomena"); dateCol("tickets", "Daty namidy"); dateCol("tickets", "Daty fanaterana"); dd("tickets", "Hena aloa tara", V.yesNo);
+  ["Vola tokony haloa", "Vola voaloa", "Ambiny"].forEach(h => ss.getSheetByName(S.tickets.name).getRange(2, S.tickets.headers.indexOf(h) + 1, rows, 1).setNumberFormat("#,##0"));
   const wSh = ss.getSheetByName(S.wallets.name);
   if (wSh.getLastRow() < 2) wSh.getRange(2, 1, DEFAULT_WALLETS.length, 6).setValues(DEFAULT_WALLETS);
 
@@ -292,7 +319,7 @@ function setup() {
   const setSh = ss.getSheetByName(S.settings.name);
   // add the settings that are missing (keeps the values already typed)
   const have = setSh.getLastRow() > 1 ? setSh.getRange(2, 1, setSh.getLastRow() - 1, 1).getValues().map(r => String(r[0])) : [];
-  DEFAULT_SETTINGS.concat(SMS_TEMPLATES).filter(d => have.indexOf(d[0]) < 0).forEach(d => {
+  DEFAULT_SETTINGS.concat(SMS_TEMPLATES, TICKET_SETTINGS).filter(d => have.indexOf(d[0]) < 0).forEach(d => {
     setSh.appendRow(d[0] === "Ora fiandohan'ny fivoriana" ? [d[0], "'" + d[1], d[2]] : d);
   });
 
@@ -382,6 +409,10 @@ function doPost(e) {
       case "msg_delete":      return json_(withMember_(body, msgDelete_));
       case "push_register":   return json_(withMember_(body, pushRegister_));
       case "push_unregister": return json_(withMember_(body, pushUnregister_));
+      case "tickets_mine":    return json_(withMember_(body, ticketsMine_));
+      case "ticket_get":      return json_(withMember_(body, ticketGet_));
+      case "ticket_sell":     return json_(withMember_(body, ticketSell_));
+      case "tickets_report":  return json_(withMember_(body, ticketsReport_));
       case "logout":      logout_(body.token); return json_({ ok: true });
       default:            return json_({ ok: false, error: "unknown_action" });
     }
@@ -574,10 +605,11 @@ function rights_(m) {
     broadcast: m["Vaomiera"] === "Fifandraisana" || m["Zo"] === "Mpandrindra",  // SMS announcement to everyone
     letters: office || m["Vaomiera"] === "Fifandraisana",                      // official letters (taratasy.html)
     wallets: office || treasurer,                                               // add / edit the wallets (Kitapo)
-    solfa: office || m["Vaomiera"] === "Hira sy mozika"                         // write and share songs (Fianarana Solfa)
+    solfa: office || m["Vaomiera"] === "Hira sy mozika",                        // write and share songs (Fianarana Solfa)
+    tickets: office || treasurer                                                // give tickets to members, reports, printing
   };
 }
-function canAny_(m) { const r = rights_(m); return r.tx || r.fees || r.confirm || r.materials || r.attendance || r.cards || r.members_add; }
+function canAny_(m) { const r = rights_(m); return r.tx || r.fees || r.confirm || r.materials || r.attendance || r.cards || r.members_add || r.tickets; }
 
 /* ==========================================================================
    Members: dashboard data
@@ -654,6 +686,15 @@ function me_(m) {
     finance: financeSummary_(5)
   };
   Object.assign(out, inboxFor_(m["ID"]));
+  /* --- tickets of the sale operation (only when the tab exists) --- */
+  if (SpreadsheetApp.getActive().getSheetByName(S.tickets.name)) {
+    try {
+      const mine = ticketRows_().filter(t => t.member_id === String(m["ID"]).trim() && t.code !== "back");
+      out.tickets = { count: mine.length, held: mine.filter(t => t.code === "held").length,
+                      unpaid: mine.filter(t => t.code === "unpaid" || t.code === "part").length,
+                      paid: mine.filter(t => t.code === "paid").length };
+    } catch (e) { console.error("tickets", e); }
+  }
 
   /* --- office only: everyone's fees --- */
   if (isOffice_(m)) {
@@ -977,6 +1018,7 @@ function staffLists_(m) {
                genders: V.genders, voices: V.voices },
     wallets: walletState_().wallets.filter(w => w.active).map(w => ({ id: w.id, name: w.name, balance: w.balance }))
   };
+  if (r.tickets) out.tickets = ticketRows_().map(t => ({ n: t.n, member_id: t.member_id, status: t.code }));
   if (r.confirm) {
     out.pending_tx = rows_("transactions").filter(t => t["Sata"] === "Miandry" && t["ID"]).map(t => ({
       id: String(t["ID"]), date: iso_(t["Daty"]), kind: t["Karazany"] === "Miditra" ? "in" : "out",
@@ -1150,6 +1192,8 @@ function applyOp_(m, type, d) {
       }
       return { ok: false, error: "not_found" };
     }
+    case "tickets_assign": return ticketsAssign_(m, d);
+    case "tickets_return": return ticketsReturn_(m, d);
     case "member_info": {
       if (!r.members_edit) return { ok: false, error: "forbidden" };
       return memberInfo_(m, d.member_id, d, "member_info", r.members_admin ? "admin" : "office");
@@ -1398,6 +1442,270 @@ function smsSendAccounts() {
   });
   ui.alert(sent + " SMS lasa." + (failed.length ? "\nTsy lasa: " + failed.slice(0, 10).join(", ") : "") +
            (todo.length > batch.length ? "\nMbola misy " + (todo.length - batch.length) + ": avereno ny menu." : ""));
+}
+
+/* ==========================================================================
+   Tickets (Tapakila) – sale operation
+   Tab "Tapakila": one row per ticket given to a member (number = Laharana, QR "ZAT-0001").
+   - Birao / Mpitahiry vola (phone app): give tickets to a member (scan the member,
+     then the tickets), or take back unsold tickets.
+   - The member (members' page): scans a ticket and enters the buyer, the products,
+     the amount paid. Amount due, rest and status are computed here.
+   - Tab "Tatitra tapakila" is rebuilt after each change (totals per member and product).
+   ========================================================================== */
+function ticketCfg_() {
+  const map = settingsMap_();
+  const g = (name, def) => { const v = map[name]; return v === undefined || v === "" ? def : v; };
+  const d = k => TICKET_SETTINGS.find(x => x[0] === k)[1];
+  return {
+    title: String(g("Tapakila: lohateny", d("Tapakila: lohateny"))),
+    text: String(g("Tapakila: hafatra", d("Tapakila: hafatra"))),
+    prices: { hena: num_(g("Tapakila: hena kisoa (Ar/kg)", 17000)), c5: num_(g("Tapakila: cake kely (Ar)", 5000)),
+              c10: num_(g("Tapakila: cake lehibe (Ar)", 10000)), gat: num_(g("Tapakila: gateau crème (Ar)", 25000)),
+              hena_late: num_(g("Tapakila: hena kisoa aloa tara (Ar/kg)", 20000)) },
+    late_label: String(g("Tapakila: fotoana aloa tara", "Janoary 2027")),
+    deliveries: (() => {
+      const v = g("Tapakila: daty fanaterana", d("Tapakila: daty fanaterana"));
+      if (v instanceof Date) return [iso_(v)];
+      return String(v).split(/[,;\n]+/).map(x => x.trim()).map(x => {
+        let m = x.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); if (m) return m[1] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[3]).slice(-2);
+        m = x.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (m) return m[3] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[1]).slice(-2);
+        return "";
+      }).filter(Boolean).slice(0, 4);
+    })()
+  };
+}
+function ticketNo_(v) {                                   // "ZAT-0007", "7", 7 → "0007"
+  const m = String(v == null ? "" : v).trim().replace(/^'/, "").toUpperCase().replace(/^ZAT-?/, "").match(/^0*(\d{1,5})$/);
+  if (!m || Number(m[1]) < 1) return "";
+  return ("000" + Number(m[1])).slice(-Math.max(4, String(Number(m[1])).length));
+}
+function ticketCode_(t) {
+  if (t.status === TICKET_STATUS.back) return "back";
+  const k = Object.keys(TICKET_STATUS).find(x => TICKET_STATUS[x] === t.status);
+  return k || "held";
+}
+function ticketStatusOf_(buyer, due, paid) {
+  if (!buyer && !(due > 0)) return TICKET_STATUS.held;
+  if (paid >= due && due > 0) return TICKET_STATUS.paid;
+  if (paid > 0) return TICKET_STATUS.part;
+  return TICKET_STATUS.unpaid;
+}
+function ticketsSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(S.tickets.name);
+  if (!sh) {
+    sh = ss.insertSheet(S.tickets.name);
+    sh.getRange(1, 1, 1, S.tickets.headers.length).setValues([S.tickets.headers]).setFontWeight("bold").setBackground("#1b3a8a").setFontColor("#ffffff");
+    sh.setFrozenRows(1);
+    S.tickets.widths.forEach((w, i) => sh.setColumnWidth(i + 1, w));
+  } else {   // columns added in a later version: put them at the end
+    const h = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(String);
+    S.tickets.headers.filter(k => h.indexOf(k) < 0).forEach(k => {
+      const col = sh.getLastColumn() + 1;
+      sh.getRange(1, col).setValue(k).setFontWeight("bold").setBackground("#1b3a8a").setFontColor("#ffffff");
+    });
+  }
+  return sh;
+}
+/* All tickets as objects (+ row number in the sheet) */
+function ticketRows_() {
+  const sh = ticketsSheet_();
+  const data = sh.getDataRange().getValues(); const h = data[0].map(String);
+  const c = k => h.indexOf(k);
+  const out = [];
+  for (let i = 1; i < data.length; i++) {
+    const r = data[i];
+    const n = ticketNo_(r[c("Laharana")]);
+    if (!n) continue;
+    const t = {
+      row: i + 1, n, member_id: String(r[c("ID mpikambana")] || "").trim(), member_name: String(r[c("Mpivarotra")] || ""),
+      given: iso_(r[c("Daty nomena")]), buyer: String(r[c("Mpividy")] || ""), phone: String(r[c("Finday mpividy")] || "").replace(/^'/, ""),
+      hena: num_(r[c("Hena kisoa (kg)")]), c5: num_(r[c("Cake 5 000")]), c10: num_(r[c("Cake 10 000")]), gat: num_(r[c("Gateau crème")]),
+      due: num_(r[c("Vola tokony haloa")]), paid: num_(r[c("Vola voaloa")]), rest: num_(r[c("Ambiny")]),
+      status: String(r[c("Sata")] || TICKET_STATUS.held), sold: iso_(r[c("Daty namidy")]), note: String(r[c("Fanamarihana")] || ""),
+      delivery: c("Daty fanaterana") >= 0 ? iso_(r[c("Daty fanaterana")]) : "",
+      late: c("Hena aloa tara") >= 0 && r[c("Hena aloa tara")] === "Eny"
+    };
+    t.code = ticketCode_(t);
+    out.push(t);
+  }
+  return out;
+}
+function ticketOut_(t) {
+  const o = Object.assign({}, t); delete o.row; return o;
+}
+function ticketWrite_(t) {
+  const sh = ticketsSheet_();
+  const h = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  const val = {
+    "Laharana": "'" + t.n, "ID mpikambana": t.member_id, "Mpivarotra": t.member_name, "Daty nomena": t.given ? dateFrom_(t.given) : "",
+    "Mpividy": safe_(t.buyer, 120), "Finday mpividy": t.phone ? "'" + String(t.phone).slice(0, 30) : "",
+    "Hena kisoa (kg)": t.hena || "", "Cake 5 000": t.c5 || "", "Cake 10 000": t.c10 || "", "Gateau crème": t.gat || "",
+    "Vola tokony haloa": t.due || 0, "Vola voaloa": t.paid || 0, "Ambiny": Math.max(0, (t.due || 0) - (t.paid || 0)),
+    "Sata": t.status, "Daty namidy": t.sold ? dateFrom_(t.sold) : "", "Fanamarihana": safe_(t.note, 300), "Nohavaozina": new Date(),
+    "Daty fanaterana": t.delivery ? dateFrom_(t.delivery) : "",
+    "Hena aloa tara": t.late && t.hena ? "Eny" : ""
+  };
+  const row = h.map(k => (k in val ? val[k] : ""));
+  if (t.row) sh.getRange(t.row, 1, 1, row.length).setValues([row]);
+  else { sh.appendRow(row); t.row = sh.getLastRow(); }
+}
+function memberName_(id) {
+  const x = rows_("members").find(r => String(r["ID"]).trim() === String(id).trim());
+  return x ? String(x["Anarana feno"]) : "";
+}
+
+/* Phone app (sync op): give tickets to a member. Sold tickets are never moved. */
+function ticketsAssign_(m, d) {
+  if (!rights_(m).tickets) return { ok: false, error: "forbidden" };
+  const name = memberName_(d.member_id);
+  if (!name) return { ok: false, error: "unknown_member" };
+  const nums = Array.from(new Set((d.numbers || []).map(ticketNo_).filter(Boolean))).slice(0, 500);
+  if (!nums.length) return { ok: false, error: "missing_fields" };
+  const all = ticketRows_(), byN = {}; all.forEach(t => { byN[t.n] = t; });
+  const skipped = [];
+  nums.forEach(n => {
+    const t = byN[n];
+    if (t && ["unpaid", "part", "paid"].indexOf(t.code) >= 0 && t.member_id !== String(d.member_id)) { skipped.push(n); return; }
+    const x = t || { n };
+    Object.assign(x, { member_id: String(d.member_id), member_name: name, given: d.date || iso_(new Date()) });
+    if (!t || t.code === "back") Object.assign(x, { status: TICKET_STATUS.held, buyer: "", phone: "", hena: 0, c5: 0, c10: 0, gat: 0, due: 0, paid: 0, sold: "", note: x.note || "", delivery: "" });
+    ticketWrite_(x);
+  });
+  safeTicketReport_();
+  return { ok: true, assigned: nums.length - skipped.length, skipped };
+}
+/* Phone app (sync op): unsold tickets brought back */
+function ticketsReturn_(m, d) {
+  if (!rights_(m).tickets) return { ok: false, error: "forbidden" };
+  const nums = (d.numbers || []).map(ticketNo_).filter(Boolean);
+  const all = ticketRows_();
+  let n = 0;
+  all.filter(t => nums.indexOf(t.n) >= 0 && t.code === "held").forEach(t => { t.status = TICKET_STATUS.back; ticketWrite_(t); n++; });
+  safeTicketReport_();
+  return { ok: true, returned: n };
+}
+
+/* Members' page: my tickets (+ prices). With the right "tickets", also the totals of everyone. */
+function ticketsMine_(m) {
+  const id = String(m["ID"]).trim();
+  const all = ticketRows_();
+  const mine = all.filter(t => t.member_id === id && t.code !== "back").map(ticketOut_)
+    .sort((a, b) => a.n < b.n ? -1 : 1);
+  return { ok: true, cfg: ticketCfg_(), tickets: mine, can_manage: !!rights_(m).tickets };
+}
+function ticketGet_(m, b) {
+  const n = ticketNo_(b.n);
+  if (!n) return { ok: false, error: "bad_ticket" };
+  const t = ticketRows_().find(x => x.n === n);
+  const mine = t && t.member_id === String(m["ID"]).trim() && t.code !== "back";
+  if (!t || t.code === "back") return rights_(m).tickets ? { ok: true, ticket: { n, member_id: "", status: "", code: "free" }, cfg: ticketCfg_() }
+                                                         : { ok: true, ticket: { n, code: "free" }, cfg: ticketCfg_(), claim: true };
+  if (!mine && !rights_(m).tickets) return { ok: false, error: "not_yours", holder: t.member_name };
+  return { ok: true, ticket: ticketOut_(t), cfg: ticketCfg_() };
+}
+/* Members' page: the sale of one ticket (buyer, products, amount paid) */
+function ticketSell_(m, b) {
+  const n = ticketNo_(b.n);
+  if (!n) return { ok: false, error: "bad_ticket" };
+  const id = String(m["ID"]).trim(), manage = rights_(m).tickets;
+  const lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    const all = ticketRows_();
+    let t = all.find(x => x.n === n);
+    if (t && t.code !== "back" && t.member_id !== id && !manage) return { ok: false, error: "not_yours", holder: t.member_name };
+    if (!t || t.code === "back") {   // ticket not given to anyone: it becomes the seller's
+      t = Object.assign(t || { n }, { member_id: id, member_name: String(m["Anarana feno"]), given: iso_(new Date()), note: "" });
+    }
+    const q = v => { const x = Math.round(Number(String(v || 0).replace(",", ".")) * 100) / 100; return x > 0 && x < 1000 ? x : 0; };
+    const qi = v => Math.floor(q(v));
+    const cfg = ticketCfg_(), P = cfg.prices;
+    t.buyer = String(b.buyer || "").replace(/\s+/g, " ").trim().slice(0, 120);
+    t.phone = String(b.phone || "").trim().slice(0, 30);
+    t.hena = q(b.hena); t.c5 = qi(b.c5); t.c10 = qi(b.c10); t.gat = qi(b.gat);
+    t.late = !!b.late && P.hena_late > 0 && t.hena > 0;
+    t.due = Math.round(t.hena * (t.late ? P.hena_late : P.hena) + t.c5 * P.c5 + t.c10 * P.c10 + t.gat * P.gat);
+    t.paid = Math.max(0, Math.round(num_(b.paid)));
+    t.note = String(b.note || "").slice(0, 300);
+    t.delivery = cfg.deliveries.indexOf(String(b.delivery || "")) >= 0 ? String(b.delivery) : "";
+    if (!t.buyer && t.due > 0) return { ok: false, error: "missing_buyer" };
+    t.status = ticketStatusOf_(t.buyer, t.due, t.paid);
+    t.sold = t.status === TICKET_STATUS.held ? "" : (t.sold || iso_(new Date()));
+    ticketWrite_(t);
+    sheet_("log").appendRow([new Date(), m["Anarana feno"], "ticket_sell", n + " · " + t.buyer + " · " + t.due + " Ar / " + t.paid + " Ar", "tk|" + Utilities.getUuid()]);
+  } finally { lock.releaseLock(); }
+  safeTicketReport_();
+  const t2 = ticketRows_().find(x => x.n === n);
+  return { ok: true, ticket: ticketOut_(t2) };
+}
+
+/* Totals used by the Sheet report and the PDF */
+function ticketSummary_(all) {
+  const PR = ticketCfg_().prices;
+  const live = all.filter(t => t.code !== "back");
+  const sold = live.filter(t => ["unpaid", "part", "paid"].indexOf(t.code) >= 0);
+  const sum = (arr, k) => arr.reduce((s, t) => s + (Number(t[k]) || 0), 0);
+  const byMember = {};
+  live.forEach(t => {
+    const g = byMember[t.member_id] = byMember[t.member_id] || { id: t.member_id, name: t.member_name, taken: 0, sold: 0, unpaid: 0, due: 0, paid: 0 };
+    g.taken++;
+    if (["unpaid", "part", "paid"].indexOf(t.code) >= 0) { g.sold++; g.due += t.due; g.paid += t.paid; if (t.code !== "paid") g.unpaid++; }
+  });
+  return {
+    tickets: live.length, sold: sold.length, held: live.filter(t => t.code === "held").length, back: all.length - live.length,
+    hena: Math.round(sum(sold, "hena") * 100) / 100, c5: sum(sold, "c5"), c10: sum(sold, "c10"), gat: sum(sold, "gat"),
+    hena_late: Math.round(sold.filter(t => t.late).reduce((a, t) => a + t.hena, 0) * 100) / 100,
+    hena_amount: Math.round(sold.reduce((a, t) => a + t.hena * (t.late ? PR.hena_late : PR.hena), 0)),
+    due: sum(sold, "due"), paid: sum(sold, "paid"),
+    deliveries: (() => {
+      const keys = Array.from(new Set(ticketCfg_().deliveries.concat(sold.map(t => t.delivery || "")))).sort((a, b) => (a || "9") < (b || "9") ? -1 : 1);
+      return keys.map(k => { const a = sold.filter(t => (t.delivery || "") === k);
+        return { date: k, tickets: a.length, hena: Math.round(sum(a, "hena") * 100) / 100, c5: sum(a, "c5"), c10: sum(a, "c10"), gat: sum(a, "gat"), due: sum(a, "due") }; })
+        .filter(x => x.date || x.tickets);
+    })(),
+    members: Object.keys(byMember).map(k => byMember[k]).sort((a, b) => b.due - a.due || a.name.localeCompare(b.name))
+  };
+}
+function ticketsReport_(m) {
+  if (!rights_(m).tickets) return { ok: false, error: "forbidden" };
+  const all = ticketRows_().sort((a, b) => a.n < b.n ? -1 : 1);
+  return { ok: true, cfg: ticketCfg_(), summary: ticketSummary_(all), tickets: all.map(ticketOut_), date: Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd HH:mm") };
+}
+function safeTicketReport_() { try { rebuildTicketReport_(); } catch (e) { console.error("ticket report", e); } }
+function rebuildTicketReport() { rebuildTicketReport_(); SpreadsheetApp.getActive().toast("Voavao ny tatitra tapakila.", "ZA SPaFi", 5); }
+function rebuildTicketReport_() {
+  const ss = SpreadsheetApp.getActive();
+  const s = ticketSummary_(ticketRows_()), cfg = ticketCfg_(), P = cfg.prices;
+  let sh = ss.getSheetByName(TICKET_REPORT_SHEET);
+  if (!sh) sh = ss.insertSheet(TICKET_REPORT_SHEET);
+  sh.clear();
+  const rows = [
+    [cfg.title + " – tatitra", "", "", "", "", "", ""],
+    ["Novaozina: " + Utilities.formatDate(new Date(), TZ, "dd/MM/yyyy HH:mm"), "", "", "", "", "", ""],
+    ["", "", "", "", "", "", ""],
+    ["Vokatra", "Isa", "Vidiny", "Vola", "", "", ""],
+    ["Hena kisoa (kg)", s.hena, P.hena + (P.hena_late ? " / " + P.hena_late : ""), s.hena_amount, s.hena_late ? "anisan'izany " + s.hena_late + " kg aloa " + cfg.late_label : "", "", ""],
+    ["Cake " + P.c5, s.c5, P.c5, s.c5 * P.c5, "", "", ""],
+    ["Cake " + P.c10, s.c10, P.c10, s.c10 * P.c10, "", "", ""],
+    ["Gateau crème", s.gat, P.gat, s.gat * P.gat, "", "", ""],
+    ["Fitambarany", "", "", s.hena_amount + s.c5 * P.c5 + s.c10 * P.c10 + s.gat * P.gat, "", "", ""],
+    ["", "", "", "", "", "", ""],
+    ["Tapakila nomena", s.tickets, "Lafo", s.sold, "Mbola eny amin'ny mpikambana", s.held, ""],
+    ["Vola tokony haloa", s.due, "Vola voaloa", s.paid, "Ambiny", s.due - s.paid, ""],
+    ["", "", "", "", "", "", ""],
+    ["ID", "Mpivarotra", "Tapakila noraisina", "Lafo", "Tsy mbola voaloa", "Vola tokony haloa", "Vola voaloa"]
+  ].concat(s.members.map(g => [g.id, g.name, g.taken, g.sold, g.unpaid, g.due, g.paid]));
+  const dRow = rows.length + 2;
+  rows.push(["", "", "", "", "", "", ""]);
+  rows.push(["Daty fanaterana", "Tapakila", "Hena kisoa (kg)", "Cake " + P.c5, "Cake " + P.c10, "Gateau crème", "Vola"]);
+  s.deliveries.forEach(x => rows.push([x.date ? x.date.split("-").reverse().join("/") : "Tsy voafaritra", x.tickets, x.hena, x.c5, x.c10, x.gat, x.due]));
+  sh.getRange(1, 1, rows.length, 7).setValues(rows);
+  sh.getRange(1, 1).setFontWeight("bold").setFontSize(13);
+  [4, 14, dRow].forEach(r => sh.getRange(r, 1, 1, 7).setFontWeight("bold").setBackground("#1b3a8a").setFontColor("#ffffff"));
+  sh.getRange(9, 1, 1, 4).setFontWeight("bold");
+  sh.getRange(4, 2, rows.length - 3, 6).setNumberFormat("#,##0.##");
+  sh.setColumnWidth(1, 170); sh.setColumnWidth(2, 200); [3, 4, 5, 6, 7].forEach(c => sh.setColumnWidth(c, 140));
 }
 
 /* ==========================================================================

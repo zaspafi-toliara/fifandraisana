@@ -16,7 +16,8 @@
       "members_add": true,
       "letters": true,
       "members_edit": true,
-      "members_admin": true
+      "members_admin": true,
+      "tickets": true
     }
   },
   "year": "2026–2027",
@@ -250,5 +251,22 @@
       "Mpianatra",
       "Miasa"
     ]
-  }
+  },
+  "tickets": [
+    {
+      "n": "0001",
+      "member_id": "ZA-001",
+      "status": "held"
+    },
+    {
+      "n": "0002",
+      "member_id": "ZA-001",
+      "status": "paid"
+    },
+    {
+      "n": "0003",
+      "member_id": "ZA-002",
+      "status": "unpaid"
+    }
+  ]
 }

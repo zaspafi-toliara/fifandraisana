@@ -19,7 +19,8 @@
       "broadcast": true,
       "letters": true,
       "wallets": true,
-      "members_edit": true
+      "members_edit": true,
+      "tickets": true
     },
     "phone": "034 11 222 33",
     "birth": ""
@@ -1880,5 +1881,11 @@
       "read": true
     }
   ],
-  "unread": 2
+  "unread": 2,
+  "tickets": {
+    "count": 5,
+    "held": 5,
+    "unpaid": 0,
+    "paid": 0
+  }
 }

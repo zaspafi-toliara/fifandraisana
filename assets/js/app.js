@@ -532,6 +532,7 @@
     if (window.renderCardsPage) window.renderCardsPage();
     if (window.renderInvitePage) window.renderInvitePage();
     if (window.renderLetterPage) window.renderLetterPage();
+    if (window.renderTicketsPage) window.renderTicketsPage();
   }
 
   // helpers shared with members.js

@@ -349,3 +349,27 @@ Welcome SMS for new members now reads: "Tongasoa atao amin'ny fikambanana ZA SPa
 - The task and materials texts are also the text shown in the members' Hafatra and the app notification.
 - Menu **ZA SPaFi → SMS: jereo ohatra ny hafatra** shows every text with example values, its length and how many
   SMS it costs (160 letters = 1 SMS; letters such as ô, ê or emoji make it 70 per SMS), and warns about unknown {words}.
+
+### 5.23 Sale tickets (Tapakila) – "Opération fety faran'ny taona"
+
+- Paste the new `Code.gs` → **New version**, run **setup** once: it creates the tab **Tapakila** and adds the
+  **Tapakila: …** rows to **Fikirana** (title, text, prices: hena kisoa per kg, cake kely, cake lehibe, gateau crème).
+  Change them there; the tickets, the app and the report use them.
+- **Print the tickets**: page **tapakila.html** (link in the phone app "Hanome tapakila" and in the members' page
+  Hafa → Tapakila). Choose the numbers (e.g. 1 → 100): A4 PDF, 5 tickets per page, each with a stub for the seller,
+  the official header, the text, the prices and a QR code (`ZAT-0001`). Print at 100 % (actual size), then cut.
+- **Give tickets to a member** (Birao, Mpitahiry vola – phone app → 🎟 Hanome tapakila): scan the member's card, then
+  every ticket he/she takes (or type "1-20, 25"), then **Tehirizina**. ↩ takes back an unsold ticket.
+  A sold ticket is never moved to another member.
+- **Sell** (every member – members' page → Hafa → Tapakila, or the 🎟 block on Fandraisana): scan the ticket or type
+  its number, write the buyer, phone, products and amount paid. The amount due, the rest and the status are computed.
+  A ticket that was not given to anyone becomes the seller's when saved.
+- **Delivery date**: Fikirana → **Tapakila: daty fanaterana** (e.g. `2026-12-24, 2026-12-31`). The dates are printed on the
+  ticket (boxes to tick) and chosen in the sale form; the report gives the products to prepare for each date.
+- **Pork paid later**: Fikirana → **Tapakila: hena kisoa aloa tara (Ar/kg)** (20 000) and **Tapakila: fotoana aloa tara**
+  (Janoary 2027). In the sale form, tick "aloa amin'ny Janoary 2027": the pork is then counted at 20 000 Ar/kg
+  (column **Hena aloa tara** = Eny). Put 0 to remove this option.
+- **Report**: tab **Tatitra tapakila** (rebuilt after every change; menu *Havaozina ny tatitra tapakila* also rebuilds it)
+  and the PDF from tapakila.html (products to prepare, totals, per member, every ticket).
+- The money received is **not** added to the finances automatically: the Mpitahiry vola enters the total as income
+  (Vola miditra) when the members hand it over.

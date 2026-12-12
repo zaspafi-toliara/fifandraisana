@@ -70,12 +70,30 @@
   }
 
   let demoData = null;
+  /* test mode: tickets 0001–0005 given to ZA-001 */
+  let demoTk = null;
+  function demoTickets(b) {
+    const cfg = { title: "Opération fety faran'ny taona", text: "", prices: { hena: 17000, c5: 5000, c10: 10000, gat: 25000, hena_late: 20000 }, late_label: "Janoary 2027", deliveries: ["2026-12-24", "2026-12-31"] };
+    if (!demoTk) demoTk = ["0001", "0002", "0003", "0004", "0005"].map(n => ({ n, member_id: "ZA-001", member_name: "Rakoto Jean", buyer: "", phone: "", hena: 0, c5: 0, c10: 0, gat: 0, due: 0, paid: 0, code: "held", status: "Eny amin'ny mpikambana", note: "" }));
+    const no = v => { const m = String(v || "").toUpperCase().replace(/^ZAT-?/, "").match(/^0*(\d{1,5})$/); return m && +m[1] ? ("000" + +m[1]).slice(-4) : ""; };
+    if (b.action === "tickets_mine") return { ok: true, cfg, tickets: JSON.parse(JSON.stringify(demoTk)), can_manage: true };
+    const n = no(b.n), t = demoTk.find(x => x.n === n);
+    if (!n) return { ok: false, error: "bad_ticket" };
+    if (b.action === "ticket_get") return t ? { ok: true, cfg, ticket: Object.assign({}, t) } : (n === "0009" ? { ok: false, error: "not_yours", holder: "Rasoa Mialy" } : { ok: true, cfg, ticket: { n, code: "free" }, claim: true });
+    const x = t || (demoTk[demoTk.length] = { n, member_id: "ZA-001", member_name: "Rakoto Jean" });
+    Object.assign(x, { buyer: b.buyer, phone: b.phone, hena: +b.hena || 0, c5: +b.c5 || 0, c10: +b.c10 || 0, gat: +b.gat || 0, paid: +b.paid || 0, note: b.note || "", delivery: cfg.deliveries.indexOf(b.delivery) >= 0 ? b.delivery : "", late: !!b.late && +b.hena > 0 });
+    x.due = Math.round(x.hena * (x.late ? 20000 : 17000) + x.c5 * 5000 + x.c10 * 10000 + x.gat * 25000);
+    if (!x.buyer && x.due > 0) return { ok: false, error: "missing_buyer" };
+    x.code = !x.buyer && !x.due ? "held" : x.paid >= x.due && x.due > 0 ? "paid" : x.paid > 0 ? "part" : "unpaid";
+    return { ok: true, ticket: Object.assign({}, x) };
+  }
   async function demoApi(b) {
     if (!demoData) demoData = JSON.parse(await Z().fetchText("data/sample-member.json", "member"));
     switch (b.action) {
       case "login":
         return (b.identifier.trim().toUpperCase() === "ZA-001" && b.pin === "1234") ? { ok: true, token: "demo" } : { ok: false, error: "bad_credentials" };
       case "me": return b.token === "demo" ? JSON.parse(JSON.stringify(demoData)) : { ok: false, error: "session_expired" };
+      case "tickets_mine": case "ticket_get": case "ticket_sell": return demoTickets(b);
       case "finance_all": return { ok: true, finance: Object.assign({}, demoData.finance, { recent: demoData.finance_all }) };
       case "task_done": {
         const t = demoData.tasks.find(x => x.id === b.task_id);
@@ -172,10 +190,11 @@
   // screens reachable from "Hafa" (shown only to those who may see them)
   function moreItems() {
     const m = data.member, can = m.can || {};
-    const staff = can.tx || can.fees || can.confirm || can.materials || can.attendance || can.cards;
+    const staff = can.tx || can.fees || can.confirm || can.materials || can.attendance || can.cards || can.tickets;
     return [
       { id: "me", ico: "👤", tint: "navy", key: "m.tab_me", drawer: true },
       can.broadcast && { id: "notify", ico: "📢", tint: "gold", key: "n.title" },
+      (can.tickets || (data.tickets && data.tickets.count)) && { id: "tickets", ico: "🎟", tint: "gold", key: "tk.title" },
       { href: "solfa/", ico: "🎵", tint: "green", key: "m.solfa" },
       { id: "goals", ico: "🎯", tint: "navy", key: "m.goals_title" },
       { id: "ranking", ico: "🏆", tint: "gold", key: "m.tab_ranking" },
@@ -209,7 +228,7 @@
   }
   function tabBarHTML() {
     const { t } = Z();
-    const inMore = ["more", "notify", "ranking", "feesall", "attall", "goals", "theme"].indexOf(tab) >= 0;
+    const inMore = ["more", "notify", "ranking", "feesall", "attall", "goals", "theme", "tickets"].indexOf(tab) >= 0;
     const items = [["home", "m.nav_home"], ["inbox", "m.nav_inbox"], ["finance", "m.nav_money"], ["comm", "m.nav_comm"], ["more", "m.nav_more"]];
     const unread = unreadCount();
     return `<nav class="tabbar" aria-label="Menu">${items.map(([id, k]) => {
@@ -231,11 +250,173 @@
       case "more": return `<section class="m-sec">${secHead("☰", "m.nav_more")}${moreHTML()}</section>`;
       case "notify": if (can.broadcast) return `${back}<section class="m-sec">${secHead("📢", "n.title")}${notifyHTML()}</section>`; break;
       case "ranking": return `${back}<section class="m-sec">${secHead("🏆", "m.tab_ranking")}${rankingHTML()}</section>`;
+      case "tickets": return `${back}<section class="m-sec">${secHead("🎟", "tk.title")}${ticketsHTML()}</section>`;
       case "feesall": if (m.is_office) return `${back}<section class="m-sec">${feesAllHTML()}</section>`; break;
       case "attall": if (m.is_office) return `${back}<section class="m-sec">${attendanceAllHTML()}</section>`; break;
     }
     tab = "home";
-    return `${heroHTML()}${birthdayHTML()}${homeInboxHTML()}${tilesHTML()}${homeGoalsHTML()}${homeTasksHTML()}`;
+    return `${heroHTML()}${birthdayHTML()}${homeInboxHTML()}${tilesHTML()}${homeTicketsHTML()}${homeGoalsHTML()}${homeTasksHTML()}`;
+  }
+
+  /* ---------- tickets of the sale operation (Tapakila) ----------
+     The member scans a ticket (QR "ZAT-0001") or taps it in the list, then enters
+     the buyer, the products and the amount paid. Saved online (tab "Tapakila"). */
+  let tk = null;               // { cfg, tickets, can_manage } from the server
+  let tkLoading = false, tkForm = null, tkMsg = "", tkErr = "", tkBusy = false;
+  const TK_ST = { held: "tk.st_held", unpaid: "tk.st_unpaid", part: "tk.st_part", paid: "tk.st_paid", free: "tk.st_free" };
+  const tkNo = v => { const m = String(v || "").trim().toUpperCase().replace(/^ZAT-?/, "").match(/^0*(\d{1,5})$/); return m && +m[1] ? ("000" + +m[1]).slice(-Math.max(4, String(+m[1]).length)) : ""; };
+  function tkDue(x, P) { return Math.round((+x.hena || 0) * (x.late && P.hena_late ? P.hena_late : P.hena) + (+x.c5 || 0) * P.c5 + (+x.c10 || 0) * P.c10 + (+x.gat || 0) * P.gat); }
+  async function loadTickets() {
+    if (tkLoading) return;
+    tkLoading = true; tkErr = "";
+    try {
+      const r = await api("tickets_mine");
+      if (r.ok) tk = r; else if (r.error === "session_expired") { tkLoading = false; return logout("m.session_expired"); } else tkErr = "m.error";
+    } catch (e) { tkErr = "tk.offline"; }
+    tkLoading = false; render();
+  }
+  function homeTicketsHTML() {
+    const { t } = Z();
+    const x = data.tickets;
+    if (!x || !x.count) return "";
+    return `<button class="card tk-home" data-tab="tickets"><span class="tk-home__ico">🎟</span>
+      <span><strong>${t("tk.title")}</strong><span class="muted small">${t("tk.home_line", { n: x.count, held: x.held, unpaid: x.unpaid, paid: x.paid })}</span></span><span class="more-chev">›</span></button>`;
+  }
+  function ticketsHTML() {
+    const { t, esc, money } = Z();
+    if (!tk) { if (!tkLoading && !tkErr) loadTickets(); return tkErr ? `<div class="alert alert--err">${t(tkErr)}</div><button class="btn btn--navy btn--small" data-tk-reload>${t("m.retry")}</button>` : `<p class="muted">${t("common.loading")}</p>`; }
+    if (tkForm) return tkFormHTML();
+    const L = tk.tickets || [];
+    const sold = L.filter(x => x.code === "unpaid" || x.code === "part" || x.code === "paid");
+    const due = sold.reduce((s, x) => s + x.due, 0), paid = sold.reduce((s, x) => s + x.paid, 0);
+    return `
+      ${tkMsg ? `<div class="alert alert--ok">${esc(tkMsg)}</div>` : ""}
+      <div class="tk-sum">
+        <div><strong>${L.length}</strong><span>${t("tk.taken")}</span></div>
+        <div><strong>${sold.length}</strong><span>${t("tk.sold")}</span></div>
+        <div><strong>${money(paid)}</strong><span>${t("tk.received")}</span></div>
+        <div><strong>${money(Math.max(0, due - paid))}</strong><span>${t("tk.rest")}</span></div>
+      </div>
+      <div class="card tk-open">
+        <button class="btn btn--gold" data-tk-scan>📷 ${t("tk.scan")}</button>
+        <form class="inline tk-num" id="tk-num"><input name="n" inputmode="numeric" placeholder="${t("tk.number_ph")}" aria-label="${t("tk.number_ph")}"><button class="btn btn--outline btn--small" type="submit">${t("tk.open")}</button></form>
+        ${tkErr ? `<div class="alert alert--err">${esc(tkErr)}</div>` : ""}
+        <p class="hint">${t("tk.hint")}</p>
+        ${tk.can_manage ? `<a class="linkbtn" href="tapakila.html">📄 ${t("tk.report_link")}</a>` : ""}
+      </div>
+      <h3>${t("tk.mine")}</h3>
+      ${L.length ? `<ul class="tk-list">${L.map(x => `<li><button class="tk-item" data-tk="${esc(x.n)}">
+          <span class="tk-no">N° ${esc(x.n)}</span>
+          <span class="tk-who">${x.buyer ? esc(x.buyer) : `<span class="muted">–</span>`}${x.due ? `<span class="muted small">${money(x.paid)} / ${money(x.due)}${x.delivery ? " · 🚚 " + esc(x.delivery.split("-").reverse().join("/").slice(0, 5)) : ""}</span>` : ""}</span>
+          <span class="tk-st tk-st--${x.code}">${t(TK_ST[x.code] || "tk.st_held")}</span></button></li>`).join("")}</ul>`
+        : `<p class="muted">${t("tk.none")}</p>`}`;
+  }
+  function tkFormHTML() {
+    const { t, esc, money } = Z();
+    const x = tkForm, P = tk.cfg.prices;
+    const num = (name, step, label) => `<div><label>${label}</label><input name="${name}" type="number" inputmode="decimal" min="0" step="${step}" value="${x[name] ? esc(x[name]) : ""}" placeholder="0"></div>`;
+    return `
+      <form class="card form tk-form" id="tk-form">
+        <h3>🎟 N° ${esc(x.n)}</h3>
+        ${x.claim ? `<p class="alert alert--ok">${t("tk.claim")}</p>` : ""}
+        ${x.member_name && x.member_id !== data.member.id ? `<p class="hint">${t("tk.held_by", { name: esc(x.member_name) })}</p>` : ""}
+        <div><label>${t("tk.buyer")} <span class="req">*</span></label><input name="buyer" maxlength="120" value="${esc(x.buyer || "")}" autocomplete="off"></div>
+        <div><label>${t("tk.phone")}</label><input name="phone" type="tel" inputmode="tel" value="${esc(x.phone || "")}" placeholder="034 00 000 00"></div>
+        <fieldset class="tk-prod"><legend>${t("tk.products")}</legend>
+          <div class="row">${num("hena", "0.5", t("tk.p_hena", { p: money(P.hena) }))}${num("gat", "1", t("tk.p_gat", { p: money(P.gat) }))}</div>
+          ${P.hena_late ? `<label class="choice tk-late"><input type="checkbox" name="late"${x.late ? " checked" : ""}> ${t("tk.late", { when: esc(tk.cfg.late_label || ""), p: money(P.hena_late) })}</label>` : ""}
+          <div class="row">${num("c5", "1", t("tk.p_cake", { p: money(P.c5) }))}${num("c10", "1", t("tk.p_cake", { p: money(P.c10) }))}</div>
+          <p class="tk-total">${t("tk.total")}: <strong id="tk-total">${money(tkDue(x, P))}</strong></p>
+        </fieldset>
+        ${(tk.cfg.deliveries || []).length ? `<fieldset class="tk-del"><legend>${t("tk.delivery")}</legend>
+          ${tk.cfg.deliveries.map(d => `<label class="choice"><input type="radio" name="delivery" value="${esc(d)}"${x.delivery === d ? " checked" : ""}> ${esc(Z().fmtDate(d))}</label>`).join("")}
+          <label class="choice"><input type="radio" name="delivery" value=""${!x.delivery ? " checked" : ""}> <span class="muted">${t("tk.no_delivery")}</span></label>
+        </fieldset>` : ""}
+        <div><label>${t("tk.paid")}</label>
+          <div class="inline"><input name="paid" type="number" inputmode="numeric" min="0" step="500" value="${x.paid ? esc(x.paid) : ""}" placeholder="0">
+          <button class="btn btn--outline btn--small" type="button" data-tk-full>${t("tk.paid_all")}</button></div></div>
+        <div><label>${t("tk.note")}</label><input name="note" maxlength="300" value="${esc(x.note || "")}"></div>
+        ${tkErr ? `<div class="alert alert--err">${esc(tkErr)}</div>` : ""}
+        <div class="inline"><button class="btn btn--gold" type="submit" ${tkBusy ? "disabled" : ""}>${tkBusy ? t("common.loading") : t("e.save")}</button>
+          <button class="btn btn--outline" type="button" data-tk-cancel>${t("m.confirm_no")}</button></div>
+      </form>`;
+  }
+  async function openTicket(raw) {
+    const { t } = Z();
+    const n = tkNo(raw);
+    tkMsg = ""; tkErr = "";
+    if (!n) { tkErr = t("tk.bad_code", { code: String(raw || "").slice(0, 30) }); render(); return; }
+    const local = tk && (tk.tickets || []).find(x => x.n === n);
+    if (local) { tkForm = Object.assign({}, local); render(); return; }
+    tkBusy = true; render();
+    try {
+      const r = await api("ticket_get", { n });
+      if (r.ok) { tkForm = Object.assign({}, r.ticket, { claim: !!r.claim || r.ticket.code === "free" }); if (r.cfg) tk.cfg = r.cfg; }
+      else if (r.error === "not_yours") tkErr = t("tk.not_yours", { n, name: r.holder || "?" });
+      else if (r.error === "session_expired") { tkBusy = false; return logout("m.session_expired"); }
+      else tkErr = t("m.error");
+    } catch (e) { tkErr = t("tk.offline"); }
+    tkBusy = false; render();
+  }
+  async function saveTicket(f) {
+    const { t } = Z();
+    const v = k => f.elements[k].value.trim();
+    const x = { n: tkForm.n, buyer: v("buyer").replace(/\s+/g, " "), phone: v("phone"), hena: v("hena"), c5: v("c5"), c10: v("c10"), gat: v("gat"), paid: v("paid"), note: v("note"),
+                delivery: (f.querySelector("input[name=delivery]:checked") || {}).value || "", late: !!(f.elements.late && f.elements.late.checked) };
+    Object.assign(tkForm, x);
+    const due = tkDue(x, tk.cfg.prices);
+    tkErr = "";
+    if (!x.buyer && due > 0) { tkErr = t("tk.need_buyer"); render(); return; }
+    if (x.phone && x.phone.replace(/\D/g, "").length < 9) { tkErr = t("err.bad_phone"); render(); return; }
+    tkBusy = true; render();
+    try {
+      const r = await api("ticket_sell", x);
+      if (r.ok) {
+        const L = tk.tickets || (tk.tickets = []);
+        const i = L.findIndex(y => y.n === r.ticket.n);
+        if (r.ticket.member_id === data.member.id || !r.ticket.member_id) { if (i >= 0) L[i] = r.ticket; else L.push(r.ticket); }
+        L.sort((a, b) => a.n < b.n ? -1 : 1);
+        if (data.tickets) { data.tickets.count = L.length; data.tickets.held = L.filter(y => y.code === "held").length; data.tickets.unpaid = L.filter(y => y.code === "unpaid" || y.code === "part").length; data.tickets.paid = L.filter(y => y.code === "paid").length; }
+        tkMsg = t("tk.saved", { n: r.ticket.n }); tkForm = null;
+      } else if (r.error === "not_yours") tkErr = t("tk.not_yours", { n: x.n, name: r.holder || "?" });
+      else if (r.error === "missing_buyer") tkErr = t("tk.need_buyer");
+      else if (r.error === "session_expired") { tkBusy = false; return logout("m.session_expired"); }
+      else tkErr = t("m.error");
+    } catch (e) { tkErr = t("tk.offline"); }
+    tkBusy = false; render(); window.scrollTo(0, 0);
+  }
+  /* camera (same library as the phone app, downloaded the first time) */
+  let tkScanner = null, qrLibP = null;
+  function loadQrLib() {
+    if (window.Html5Qrcode) return Promise.resolve(true);
+    if (!qrLibP) qrLibP = new Promise(res => { const s = document.createElement("script"); s.src = "assets/vendor/html5-qrcode.min.js"; s.onload = () => res(!!window.Html5Qrcode); s.onerror = () => { qrLibP = null; res(false); }; document.head.appendChild(s); });
+    return qrLibP;
+  }
+  async function scanTicket() {
+    const { t } = Z();
+    let box = document.getElementById("tk-scanner");
+    if (!box) {
+      box = document.createElement("div"); box.id = "tk-scanner"; box.className = "scanner";
+      box.innerHTML = `<div class="scanner__box"><div id="tk-reader"></div><p class="scanner__msg" id="tk-scan-msg"></p><button class="btn btn--gold" type="button" id="tk-scan-close">${t("e.scan_stop")}</button></div>`;
+      document.body.appendChild(box);
+      box.querySelector("#tk-scan-close").addEventListener("click", closeTicketScan);
+    }
+    box.hidden = false;
+    const msg = box.querySelector("#tk-scan-msg"); msg.textContent = t("tk.scan_hint");
+    if (!(await loadQrLib())) { msg.textContent = t("e.camera_error"); return; }
+    if (box.hidden) return;
+    tkScanner = new Html5Qrcode("tk-reader");
+    try {
+      await tkScanner.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 230, height: 230 } }, text => {
+        if (navigator.vibrate) navigator.vibrate(80);
+        closeTicketScan(); openTicket(text);
+      });
+    } catch (e) { msg.textContent = t("e.camera_error"); }
+  }
+  async function closeTicketScan() {
+    const box = document.getElementById("tk-scanner");
+    if (tkScanner) { const s = tkScanner; tkScanner = null; try { await s.stop(); s.clear(); } catch (e) { /* already stopped */ } }
+    if (box) box.hidden = true;
   }
 
   /* ---------- messages (Hafatra) ----------
@@ -1232,7 +1413,22 @@
     on("[data-comm]", "click", e => { comm = e.currentTarget.dataset.comm; showTasks = false; if (form === "task") closeForm(); notice = ""; render(); });
     on("[data-toggle-tasks]", "click", () => { showTasks = !showTasks; render(); });
     on("[data-comm-jump]", "click", e => { e.preventDefault(); comm = e.currentTarget.dataset.commJump; showTasks = true; goTab("comm"); render(); });
-    on("[data-tab]", "click", e => { e.preventDefault(); goTab(e.currentTarget.dataset.tab); });
+    on("[data-tab]", "click", e => { e.preventDefault(); if (e.currentTarget.dataset.tab === "tickets") { tkForm = null; tkMsg = ""; } goTab(e.currentTarget.dataset.tab); });
+    on("[data-tk-reload]", "click", () => { tkErr = ""; tk = null; render(); });
+    on("[data-tk-scan]", "click", scanTicket);
+    on("[data-tk]", "click", e => openTicket(e.currentTarget.dataset.tk));
+    on("[data-tk-cancel]", "click", () => { tkForm = null; tkErr = ""; render(); });
+    const tkn = root.querySelector("#tk-num");
+    if (tkn) tkn.addEventListener("submit", e => { e.preventDefault(); openTicket(tkn.elements.n.value); });
+    const tkf = root.querySelector("#tk-form");
+    if (tkf) {
+      const cur = () => { const g = k => tkf.elements[k].value; return tkDue({ hena: g("hena"), c5: g("c5"), c10: g("c10"), gat: g("gat"), late: !!(tkf.elements.late && tkf.elements.late.checked) }, tk.cfg.prices); };
+      const upd = () => { const el = root.querySelector("#tk-total"); if (el) el.textContent = Z().money(cur()); };
+      ["hena", "c5", "c10", "gat"].forEach(k => tkf.elements[k].addEventListener("input", upd));
+      if (tkf.elements.late) tkf.elements.late.addEventListener("change", upd);
+      tkf.querySelector("[data-tk-full]").addEventListener("click", () => { tkf.elements.paid.value = cur() || ""; });
+      tkf.addEventListener("submit", e => { e.preventDefault(); saveTicket(tkf); });
+    }
     on("#fees-q", "input", () => filterFees(root));
     on("#fees-unpaid", "change", () => filterFees(root));
     on(".fgrid__id[title]", "click", e => { const th = e.currentTarget; if (th.closest("tbody")) { th.classList.toggle("is-shown"); th.dataset.name = th.title; } });

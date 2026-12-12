@@ -33,6 +33,8 @@
   let scanner = null;        // Html5Qrcode instance
   let attendance = null;     // { items: [{ id, time, op_id }] } while in attendance mode
   let newPhoto = null;       // { id, data } photo taken but not yet saved
+  let tkg = { member: "", pending: [] };   // tickets being given to a member (Tapakila)
+  const tkNo = v => { const m = String(v || "").trim().toUpperCase().replace(/^ZAT-?/, "").match(/^0*(\d{1,5})$/); return m && +m[1] ? ("000" + +m[1]).slice(-Math.max(4, String(+m[1]).length)) : ""; };
 
   // local date and time of the phone (Madagascar time)
   const pad = n => String(n).padStart(2, "0");
@@ -116,6 +118,15 @@
       Object.keys(map).forEach(k => { if (d[k] !== undefined) x[map[k]] = d[k]; });
       if (d.office_role) x.birao = "Eny";
       if (d.birao === "Tsia") x.role = "";
+    }
+    if ((type === "tickets_assign" || type === "tickets_return") && lists.tickets) {
+      (d.numbers || []).map(tkNo).filter(Boolean).forEach(n => {
+        let x = lists.tickets.find(y => y.n === n);
+        if (type === "tickets_return") { if (x && x.status === "held") x.status = "back"; return; }
+        if (x && ["unpaid", "part", "paid"].indexOf(x.status) >= 0 && x.member_id !== d.member_id) return;   // sold: never moved
+        if (!x) { x = { n }; lists.tickets.push(x); }
+        x.member_id = d.member_id; if (!x.status || x.status === "back") x.status = "held";
+      });
     }
     if (type === "fee_status" && lists.pending_fees) lists.pending_fees = lists.pending_fees.filter(x => x.id !== d.id);
     if (type === "tx_status" && lists.pending_tx) lists.pending_tx = lists.pending_tx.filter(x => x.id !== d.id);
@@ -226,12 +237,18 @@
     const box = document.getElementById("scanner");
     if (scanner) { try { await scanner.stop(); scanner.clear(); } catch (e) { /* already stopped */ } scanner = null; }
     if (box) box.hidden = true;
-    if (attendance) render();
+    if (attendance || view.name === "tickets") render();
   }
   function handleCode(code) {
     if (!lists) return;
     if (lists.members.some(m => m.id === code)) { nav({ name: "member", id: code }); return; }
     if (lists.materials.some(m => m.id === code)) { nav({ name: "material", id: code }); return; }
+    if (/^ZAT-?\d+$/.test(code) && lists.tickets) {
+      const n = tkNo(code), x = lists.tickets.find(y => y.n === n && y.status !== "back");
+      const who = x ? (lists.members.find(m => m.id === x.member_id) || { name: x.member_id }).name : "";
+      flash = Z().t("tk.scan_info", { n, who: who || Z().t("tk.nobody"), st: Z().t("tk.st_" + (x ? x.status : "free")) });
+      render(); return;
+    }
     flash = Z().t("e.unknown_code", { code });
     render();
   }
@@ -265,6 +282,7 @@
     else if (view.name === "donations") body = donationsHTML();
     else if (view.name === "loans") body = loansHTML();
     else if (view.name === "newmember") body = newMemberHTML();
+    else if (view.name === "tickets") body = ticketsHTML();
     root.innerHTML = `<div id="e-status-wrap">${statusHTML()}</div>` + (flash ? `<div class="alert alert--ok flash">${Z().esc(flash)}</div>` : "") + failedHTML() + body;
     flash = "";
     bindStatus(root);
@@ -341,7 +359,7 @@
       results = `<ul class="picks">${ms.join("") + mt.join("")}</ul>`;
     }
     const n = (lists.pending_donations || []).length + (lists.pending_tx || []).length + (lists.pending_fees || []).length;
-    const scan = can.materials || can.attendance || can.fees || can.cards;
+    const scan = can.materials || can.attendance || can.fees || can.cards || can.tickets;
     const outN = lists.materials.filter(x => x.holder_id).length;
     return `
       ${scan ? `<button class="e-big e-big--scan" data-act="scan"><span class="e-ico">▣</span>${t("e.scan")}</button>` : ""}
@@ -354,6 +372,7 @@
         ${can.materials ? `<button class="e-big" data-go="loans"><span class="e-ico">🧰</span>${t("n.loans_title")}${outN ? ` <span class="count">${outN}</span>` : ""}</button>` : ""}
         ${can.members_add ? `<button class="e-big" data-go="newmember"><span class="e-ico">＋</span>${t("e.new_member")}</button>` : ""}
         ${can.cards ? `<a class="e-big" href="karatra.html"><span class="e-ico">▤</span>${t("e.cards")}</a>` : ""}
+        ${can.tickets ? `<button class="e-big" data-go="tickets"><span class="e-ico">🎟</span>${t("tk.give_title")}</button>` : ""}
       </div>`;
   }
 
@@ -730,6 +749,61 @@
     render();
   }
 
+  /* ---------- Tapakila: give tickets to a member ----------
+     Scan the member's card, then every ticket he/she takes (or type "1-20, 25").
+     Saved as one entry "tickets_assign" (sent when online). Unsold tickets can be taken back. */
+  function tkParse(text) {
+    const out = [];
+    String(text || "").split(/[,;\s]+/).forEach(part => {
+      const m = part.match(/^(\d{1,5})-(\d{1,5})$/);
+      if (m) { const a = +m[1], b = +m[2]; if (a > 0 && b >= a && b - a < 500) for (let i = a; i <= b; i++) out.push(tkNo(i)); }
+      else if (tkNo(part)) out.push(tkNo(part));
+    });
+    return out;
+  }
+  function tkInfo(n) {
+    const x = (lists.tickets || []).find(y => y.n === n);
+    if (!x || x.status === "back") return { free: true };
+    const sold = ["unpaid", "part", "paid"].indexOf(x.status) >= 0;
+    const name = (lists.members.find(m => m.id === x.member_id) || { name: x.member_id }).name;
+    return { member_id: x.member_id, name, sold, status: x.status };
+  }
+  function tkAdd(nums) {
+    const { t } = Z();
+    let added = 0, warn = "";
+    nums.forEach(n => {
+      if (tkg.pending.indexOf(n) >= 0) return;
+      const i = tkInfo(n);
+      if (i.member_id === tkg.member) { warn = t("tk.already_his", { n }); return; }
+      if (i.sold) { warn = t("tk.sold_other", { n, name: i.name }); return; }
+      tkg.pending.push(n); added++;
+    });
+    tkg.pending.sort();
+    return { added, warn };
+  }
+  function ticketsHTML() {
+    const { t, esc } = Z();
+    const m = lists.members.find(x => x.id === tkg.member);
+    const his = m ? (lists.tickets || []).filter(x => x.member_id === m.id && x.status !== "back").sort((a, b) => a.n < b.n ? -1 : 1) : [];
+    return backHTML() + `
+      <div class="card form tk-give">
+        <h3>🎟 ${t("tk.give_title")}</h3>
+        <p class="hint">${t("tk.give_hint")}</p>
+        <button class="btn btn--navy" data-act="tk-scan">▣ ${t("tk.give_scan")}</button>
+        <div><label>${t("m.col_member")}</label><select id="tk-member"><option value="">${t("e.choose_member")}</option>${lists.members.map(x => `<option value="${esc(x.id)}"${x.id === tkg.member ? " selected" : ""}>${esc(x.name)} (${esc(x.id)})</option>`).join("")}</select></div>
+        ${m ? `
+          <div class="inline"><input id="tk-range" inputmode="numeric" placeholder="${t("tk.range_ph")}"><button class="btn btn--outline btn--small" data-act="tk-range">${t("tk.add")}</button></div>
+          <h4 class="mt-s">${t("tk.to_give", { n: tkg.pending.length, name: esc(m.name) })}</h4>
+          ${tkg.pending.length ? `<ul class="tk-chips">${tkg.pending.map(n => { const i = tkInfo(n);
+              return `<li><span>N° ${esc(n)}${i.member_id ? ` <small class="muted">(${t("tk.from", { name: esc(i.name) })})</small>` : ""}</span><button class="linkbtn" data-tk-unpend="${esc(n)}">✕</button></li>`; }).join("")}</ul>
+            <button class="btn btn--gold" data-act="tk-save">${t("tk.give_save", { n: tkg.pending.length })}</button>` : `<p class="muted small">${t("tk.none_yet")}</p>`}
+          <h4 class="mt">${t("tk.his", { n: his.length })}</h4>
+          ${his.length ? `<ul class="tk-chips">${his.map(x => `<li><span>N° ${esc(x.n)} <small class="tk-st tk-st--${esc(x.status)}">${t("tk.st_" + x.status)}</small></span>${x.status === "held" ? `<button class="linkbtn" data-tk-return="${esc(x.n)}" title="${t("tk.return")}">↩</button>` : ""}</li>`).join("")}</ul>
+            <p class="hint">${t("tk.return_hint")}</p>` : ""}` : ""}
+        <p class="mt"><a class="linkbtn" href="tapakila.html">📄 ${t("tk.report_link")}</a></p>
+      </div>`;
+  }
+
   /* "Daty niditra": year only, month and year, or the exact date (old members often remember only the year) */
   const GENDERS = ["Lahy", "Vavy"], VOICES = ["Voalohany", "Faharoa", "Fahatelo", "Beso"];
   function joinedPicker(v) {
@@ -894,6 +968,40 @@
       };
       ["change", "input"].forEach(ev => mon.addEventListener(ev, warn));
     }
+
+    // tickets (Tapakila)
+    const tkm = root.querySelector("#tk-member");
+    if (tkm) tkm.addEventListener("change", () => { tkg.member = tkm.value; render(); });
+    on("[data-act=tk-range]", "click", () => {
+      const r = tkAdd(tkParse(root.querySelector("#tk-range").value));
+      flash = r.warn || ""; render();
+    });
+    on("[data-tk-unpend]", "click", e => { tkg.pending = tkg.pending.filter(n => n !== e.currentTarget.dataset.tkUnpend); render(); });
+    on("[data-tk-return]", "click", e => {
+      const n = e.currentTarget.dataset.tkReturn;
+      enqueue("tickets_return", { numbers: [n] }, `${t("tk.return")}: N° ${n}`); render();
+    });
+    on("[data-act=tk-save]", "click", () => {
+      const m = lists.members.find(x => x.id === tkg.member);
+      if (!m || !tkg.pending.length) return;
+      enqueue("tickets_assign", { member_id: m.id, numbers: tkg.pending.slice(), date: today() }, `🎟 ${m.name}: ${tkg.pending.length} (${tkg.pending[0]}…${tkg.pending[tkg.pending.length - 1]})`);
+      tkg.pending = []; render();
+    });
+    on("[data-act=tk-scan]", "click", () => openScanner(code => {
+      const msg = document.getElementById("scan-msg");
+      const mem = lists.members.find(x => x.id === code);
+      if (mem) {
+        if (tkg.member !== mem.id) { tkg.member = mem.id; tkg.pending = []; }
+        msg.textContent = "👤 " + mem.name + " – " + t("tk.now_tickets"); return;
+      }
+      if (/^ZAT-?\d+$/.test(code)) {
+        if (!tkg.member) { msg.textContent = t("tk.member_first"); return; }
+        const n = tkNo(code), r = tkAdd([n]);
+        msg.textContent = r.added ? "✓ N° " + n + " (" + tkg.pending.length + ")" : (r.warn || "N° " + n + " ✓");
+        return;
+      }
+      msg.textContent = t("e.unknown_code", { code });
+    }, true));
 
     // attendance mode
     const add = root.querySelector("#att-add");
