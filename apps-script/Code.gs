@@ -158,7 +158,8 @@ const TICKET_SETTINGS = [
   ["Tapakila: vokatra 3", "Cake lehibe | isa | 10000", "Vokatra fahatelo"],
   ["Tapakila: vokatra 4", "Gateau crème | isa | 25000", "Vokatra fahefatra"],
   ["Tapakila: fotoana aloa tara", "Janoary 2027", "Fotoana handoavana tara (ho an'ny vokatra manana vidiny aloa tara)"],
-  ["Tapakila: daty fanaterana", "2026-12-24, 2026-12-31", "Daty azo isafidianana hanaterana (taona-volana-andro, sarahana amin'ny faingo). Avelao ho foana raha tsy misy"]
+  ["Tapakila: daty fanaterana", "2026-12-24, 2026-12-31", "Daty azo isafidianana hanaterana (taona-volana-andro, sarahana amin'ny faingo). Avelao ho foana raha tsy misy"],
+  ["Tapakila: laharana e-ticket", 9001, "Laharana voalohany ho an'ny e-ticket (varotra an-telefaonina, tsy misy taratasy). Aza atonta ireo laharana ireo"]
 ];
 const TICKET_STATUS = { held: "Eny amin'ny mpikambana", unpaid: "Lafo – tsy voaloa", part: "Lafo – voaloa ampahany", paid: "Lafo – voaloa", back: "Naverina" };
 const TICKET_REPORT_SHEET = "Tatitra tapakila";
@@ -413,6 +414,7 @@ function doPost(e) {
       case "tickets_mine":    return json_(withMember_(body, ticketsMine_));
       case "ticket_get":      return json_(withMember_(body, ticketGet_));
       case "ticket_sell":     return json_(withMember_(body, ticketSell_));
+      case "ticket_new":      return json_(withMember_(body, ticketNew_));
       case "tickets_report":  return json_(withMember_(body, ticketsReport_));
       case "logout":      logout_(body.token); return json_({ ok: true });
       default:            return json_({ ok: false, error: "unknown_action" });
@@ -1614,6 +1616,23 @@ function ticketGet_(m, b) {
   if (!mine && !rights_(m).tickets) return { ok: false, error: "not_yours", holder: t.member_name };
   return { ok: true, ticket: ticketOut_(t), cfg: ticketCfg_() };
 }
+/* Members' page: a sale without a paper ticket (by phone, or on the delivery day): the next free
+   number of the e-ticket series (Fikirana "Tapakila: laharana e-ticket", 9001 by default) is given to the member. */
+function ticketNew_(m) {
+  const start = Math.max(1, Math.floor(num_(settingsMap_()["Tapakila: laharana e-ticket"]) || 9001));
+  const lock = LockService.getScriptLock(); lock.waitLock(15000);
+  let t;
+  try {
+    const used = {}; ticketRows_().forEach(x => { used[Number(x.n)] = true; });
+    let n = start; while (used[n]) n++;
+    t = { n: ticketNo_(n), member_id: String(m["ID"]).trim(), member_name: String(m["Anarana feno"]), given: iso_(new Date()),
+          status: TICKET_STATUS.held, buyer: "", phone: "", q: [0, 0, 0, 0], due: 0, paid: 0, sold: "", note: "e-ticket", delivery: "", late: false };
+    ticketWrite_(t);
+  } finally { lock.releaseLock(); }
+  const out = ticketOut_(t); out.code = "held";
+  return { ok: true, ticket: out, cfg: ticketCfg_() };
+}
+
 /* Members' page: the sale of one ticket (buyer, quantities, amount paid) */
 function ticketSell_(m, b) {
   const n = ticketNo_(b.n);

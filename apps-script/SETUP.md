@@ -379,3 +379,11 @@ Welcome SMS for new members now reads: "Tongasoa atao amin'ny fikambanana ZA SPa
   "Tapakila 2026-12-…" and "Tatitra tapakila 2026-12-…", new empty tabs are made. Then change the **Tapakila: …** rows
   in Fikirana (title, text, products, prices, dates) and print the new tickets. Numbers can start again at 1; use a
   different paper colour so old and new tickets are not mixed up.
+- **Sale by phone (e-ticket)**: in the members' page → Tapakila → **📞 Varotra tsy misy tapakila (e-ticket)**. The app gives the
+  next free number from **Tapakila: laharana e-ticket** (9001 by default – never print tickets with these numbers). The member
+  fills in the sale, then sends it to the buyer with **SMS**, **WhatsApp** or as a **picture** (when the phone allows it).
+  The same buttons appear on every sold ticket, so a paper sale can also be confirmed to the buyer.
+- **Delivery checklist**: tapakila.html → **Lisitra fanaterana**: choose the date, the number of empty lines (10–20) and the
+  order (by seller or number) → A4 landscape PDF: what to prepare, every order with a box to tick, the amounts still to
+  collect, then empty lines for the people who order on the day without a ticket. After the day, enter those orders with
+  the e-ticket button (and update the payments of the others).

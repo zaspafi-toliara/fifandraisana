@@ -64,8 +64,8 @@
       im.onerror = reject; im.src = src;
     });
   }
-  function newDoc() {
-    const doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4", compress: true });
+  function newDoc(landscape) {
+    const doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4", compress: true, orientation: landscape ? "landscape" : "portrait" });
     doc.addFileToVFS("Arimo-Regular.ttf", fonts.R); doc.addFont("Arimo-Regular.ttf", "Arimo", "normal");
     doc.addFileToVFS("Arimo-Bold.ttf", fonts.B); doc.addFont("Arimo-Bold.ttf", "Arimo", "bold");
     doc.addFileToVFS("Merriweather-Bold.ttf", fonts.T); doc.addFont("Merriweather-Bold.ttf", "Merriweather", "bold");
@@ -373,6 +373,99 @@
     save(doc, "tatitra-tapakila-" + report.date.slice(0, 10) + ".pdf");
   }
 
+  /* ---------- delivery checklist (A4 landscape) ----------
+     One list per delivery date: what to prepare (totals), then every ticket with a box to tick,
+     then empty lines for the orders taken on the day without a ticket. */
+  function checklistPdf(date, blank, sortBy) {
+    const doc = newDoc(true), PW = 297, PH = 210, M = 10, W = PW - 2 * M;
+    const prods = (cfg.products || []).map((p, i) => p && Object.assign({ i }, p)).filter(Boolean);
+    const sold = report.tickets.filter(t => ["unpaid", "part", "paid"].indexOf(t.code) >= 0 && (date === "*" || (t.delivery || "") === date));
+    sold.sort((a, b) => sortBy === "seller" ? (a.member_name || "").localeCompare(b.member_name || "") || (a.n < b.n ? -1 : 1) : (a.n < b.n ? -1 : 1));
+    const label = date === "*" ? "Daty rehetra" : date ? dmy(date) : "Tsy voafaritra ny daty";
+    let page = 1, y = 0;
+    const T = (x, yy, t, f, sz, c, al) => {
+      doc.setFont(PDF_FONT[f][0], PDF_FONT[f][1]); doc.setFontSize(sz); const col = c || INK; doc.setTextColor(col[0], col[1], col[2]);
+      let txt = String(t == null ? "" : t); const w = doc.getTextWidth(txt);
+      doc.text(txt, al === "r" ? x - w : al === "c" ? x - w / 2 : x, yy);
+    };
+    const fit = (txt, f, sz, w) => { txt = String(txt == null ? "" : txt); doc.setFont(PDF_FONT[f][0], PDF_FONT[f][1]); doc.setFontSize(sz); while (txt.length > 1 && doc.getTextWidth(txt) > w) txt = txt.slice(0, -2) + "…"; return txt; };
+    // columns
+    const pw = Math.max(13, Math.min(20, 64 / Math.max(1, prods.length)));
+    const cols = [{ k: "box", w: 7, t: "" }, { k: "n", w: 13, t: "N°" }, { k: "buyer", w: 42, t: "Mpividy" }, { k: "phone", w: 25, t: "Finday" }]
+      .concat(prods.map(p => ({ k: "q" + p.i, w: pw, t: p.name + (p.unit !== "isa" ? " (" + p.unit + ")" : ""), al: "r" })))
+      .concat([{ k: "due", w: 19, t: "Haloa", al: "r" }, { k: "paid", w: 19, t: "Voaloa", al: "r" }, { k: "rest", w: 19, t: "Ambiny", al: "r" }, { k: "seller", w: 30, t: "Mpivarotra" }]);
+    const used = cols.reduce((a, c) => a + c.w, 0);
+    cols.push({ k: "note", w: Math.max(18, W - used), t: "Fanamarihana / sonia" });
+    const rh = 7.2, hh = 9;
+    const head = () => {
+      doc.addImage(imgs.flm.data, "JPEG", M, 7, 13, 13, "flm", "FAST");
+      doc.addImage(imgs.za.data, "JPEG", PW - M - 13, 7, 13, 13, "za", "FAST");
+      T(PW / 2, 11, String(cfg.title).replace(/'/g, "’").toUpperCase(), "T", 12, NAVY, "c");
+      T(PW / 2, 17.5, "LISITRA FANATERANA · " + label, "B", 11, INK, "c");
+      y = 24;
+    };
+    const footer = () => T(PW / 2, PH - 5, "ZA SPaFi Toliara · " + label + " · natonta " + report.date + " · pejy " + page, "R", 7, GREY, "c");
+    const tableHead = () => {
+      doc.setFillColor(NAVY[0], NAVY[1], NAVY[2]); doc.rect(M, y, W, hh, "F");
+      let x = M; cols.forEach(c => {
+        const lines = wrap(c.t, "B", 6.8, c.w - 2).slice(0, 2);
+        lines.forEach((l, i) => T(c.al === "r" ? x + c.w - 1.2 : c.k === "box" ? x + c.w / 2 : x + 1.2, y + (lines.length > 1 ? 3.6 + i * 3 : 5.6), l, "B", 6.8, [255, 255, 255], c.al === "r" ? "r" : c.k === "box" ? "c" : ""));
+        x += c.w; });
+      y += hh;
+    };
+    const grid = (h) => {   // cell borders of one row
+      doc.setDrawColor(170, 170, 170); doc.setLineWidth(0.2);
+      let x = M; doc.rect(M, y, W, h, "S");
+      cols.forEach(c => { x += c.w; if (x < M + W - 0.1) doc.line(x, y, x, y + h); });
+    };
+    const newPage = () => { footer(); doc.addPage(); page++; head(); tableHead(); };
+    head();
+    // what to prepare
+    const tot = prods.map(p => { const q = Math.round(sold.reduce((a, t) => a + ((t.q || [])[p.i] || 0), 0) * 100) / 100; return { p, q }; });
+    const due = sold.reduce((a, t) => a + t.due, 0), paid = sold.reduce((a, t) => a + t.paid, 0);
+    doc.setFillColor(CREAM[0], CREAM[1], CREAM[2]); doc.setDrawColor(GOLD[0], GOLD[1], GOLD[2]); doc.setLineWidth(0.3);
+    doc.roundedRect(M, y, W, 15, 1.5, 1.5, "FD");
+    T(M + 3, y + 5.5, "Tokony hokarakaraina (kaomandy " + sold.length + "):", "B", 9, NAVY);
+    T(M + 3, y + 11.5, tot.map(o => String(o.q).replace(".", ",") + (o.p.unit !== "isa" ? " " + o.p.unit + " " : " × ") + o.p.name).join("     ·     "), "B", 10, INK);
+    T(M + W - 3, y + 5.5, "Vola: " + ar(due) + " Ar · voaloa: " + ar(paid) + " Ar", "R", 8.5, INK, "r");
+    T(M + W - 3, y + 11.5, "Mbola hangonina: " + ar(due - paid) + " Ar", "B", 9, [176, 58, 46], "r");
+    y += 19;
+    tableHead();
+    sold.forEach((t, k) => {
+      if (y + rh > PH - 10) newPage();
+      if (k % 2) { doc.setFillColor(246, 248, 252); doc.rect(M, y, W, rh, "F"); }
+      grid(rh);
+      let x = M;
+      const val = { n: t.n, buyer: t.buyer, phone: t.phone, due: ar(t.due), paid: t.paid ? ar(t.paid) : "", rest: t.due - t.paid > 0 ? ar(t.due - t.paid) : "voaloa",
+                    seller: t.member_name, note: [t.late ? "aloa " + (cfg.late_label || "tara") : "", t.note && t.note !== "e-ticket" ? t.note : ""].filter(Boolean).join(" · ") };
+      prods.forEach(p => { const q = (t.q || [])[p.i]; val["q" + p.i] = q ? String(q).replace(".", ",") : ""; });
+      cols.forEach(c => {
+        if (c.k === "box") { doc.setDrawColor(60, 60, 60); doc.setLineWidth(0.3); doc.rect(x + c.w / 2 - 1.8, y + rh / 2 - 1.8, 3.6, 3.6, "S"); }
+        else { const f = c.k === "n" || c.k === "buyer" || c.k === "rest" ? "B" : "R";
+               T(c.al === "r" ? x + c.w - 1.2 : x + 1.2, y + rh - 2.2, fit(val[c.k], f, 7.6, c.w - 2.4), f, 7.6, c.k === "rest" && val.rest !== "voaloa" ? [176, 58, 46] : INK, c.al === "r" ? "r" : ""); }
+        x += c.w;
+      });
+      y += rh;
+    });
+    if (!sold.length) { grid(rh); T(M + W / 2, y + rh - 2.2, "Mbola tsy misy kaomandy amin'ity daty ity.", "R", 8, GREY, "c"); y += rh; }
+    // empty lines for the orders taken on the day
+    if (blank > 0) {
+      if (y + hh + rh * 3 > PH - 10) { footer(); doc.addPage(); page++; head(); }
+      y += 5;
+      T(M, y, "Kaomandy tsy nisy tapakila (androany) – soraty eto, avy eo ampidiro ao amin'ny app (e-ticket):", "B", 9, NAVY);
+      y += 2.5;
+      tableHead();
+      for (let i = 0; i < blank; i++) {
+        if (y + rh > PH - 10) newPage();
+        grid(rh);
+        const bc = cols[0]; doc.setDrawColor(60, 60, 60); doc.setLineWidth(0.3); doc.rect(M + bc.w / 2 - 1.8, y + rh / 2 - 1.8, 3.6, 3.6, "S");
+        y += rh;
+      }
+    }
+    footer();
+    save(doc, "lisitra-fanaterana-" + (date === "*" ? "rehetra" : date || "tsy-voafaritra") + ".pdf");
+  }
+
   /* ---------- page ---------- */
   function readToken() {
     try { const v = localStorage.getItem("za_token"); if (v) return v.replace(/^"|"$/g, ""); } catch (e) { /* ignore */ }
@@ -436,7 +529,10 @@
   }
   function render(root) {
     const { t } = Z();
-    const max = report.tickets.reduce((a, x) => Math.max(a, +x.n || 0), 0);
+    const max = report.tickets.filter(x => +x.n < 9000).reduce((a, x) => Math.max(a, +x.n || 0), 0);
+    const dates = (cfg.deliveries || []).map(d => ({ v: d, l: dmy(d) }));
+    if (report.tickets.some(x => ["unpaid", "part", "paid"].indexOf(x.code) >= 0 && !x.delivery)) dates.push({ v: "", l: t("tk.no_delivery") });
+    dates.push({ v: "*", l: t("tk.all_dates") });
     root.innerHTML = (demo ? `<p class="demo-note">${t("tk.demo")}</p>` : "") + `
       <div class="tk-page">
         <form class="card form" id="tk-print">
@@ -449,6 +545,16 @@
           <p class="muted small" id="tk-pages"></p>
           <canvas class="tk-preview" id="tk-canvas" aria-label="${t("tk.preview")}"></canvas>
           <button class="btn btn--gold" type="submit">⬇ ${t("tk.print_btn")}</button>
+        </form>
+        <form class="card form" id="tk-check">
+          <h2>🚚 ${t("tk.check_title")}</h2>
+          <p class="hint">${t("tk.check_hint")}</p>
+          <div class="row">
+            <div><label>${t("tk.delivery")}</label><select name="date">${dates.map(d => `<option value="${d.v}">${d.l}</option>`).join("")}</select></div>
+            <div><label>${t("tk.check_blank")}</label><input name="blank" type="number" min="0" max="40" value="15"></div>
+          </div>
+          <div><label>${t("tk.check_sort")}</label><select name="sort"><option value="seller">${t("tk.sort_seller")}</option><option value="n">${t("tk.sort_n")}</option></select></div>
+          <button class="btn btn--navy" type="submit">⬇ ${t("tk.check_btn")}</button>
         </form>
         <div class="card">
           <h2>📊 ${t("tk.report_title")}</h2>
@@ -478,6 +584,8 @@
       setTimeout(() => { try { const [a, b] = range(); ticketsPdf(a, b); } finally { btn.disabled = false; btn.textContent = "⬇ " + t("tk.print_btn"); } }, 30);
     });
     root.querySelector("#tk-report").addEventListener("click", reportPdf);
+    const fc = root.querySelector("#tk-check");
+    fc.addEventListener("submit", e => { e.preventDefault(); checklistPdf(fc.elements.date.value, Math.max(0, Math.min(40, Math.floor(+fc.elements.blank.value || 0))), fc.elements.sort.value); });
     root.querySelector("#tk-reload").addEventListener("click", async () => { const r = await load(); if (r.ok) { report = r; cfg = r.cfg; render(root); } });
     upd();
     window.addEventListener("resize", () => upd());
