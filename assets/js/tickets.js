@@ -22,7 +22,8 @@
   const DEMO_CFG = {
     title: "Opération fety faran'ny taona",
     text: "Ho fankalazana izao fetin'ny faran'ny taona izao, ny ZA SPaFi Toliara dia manolotra anao ireto tolotra 3 ireto: Opération Gateau, Cake ary Hena kisoa, izay azonao andraisana anjara tsirairay na miaraka ihany koa. Izany no atao mba ho fanampiana ny hoenti-manana amin'ny fanatanterahanay ny asa fitoriana ny filazantsara.",
-    prices: { hena: 17000, c5: 5000, c10: 10000, gat: 25000, hena_late: 20000 },
+    products: [{ name: "Hena kisoa", unit: "kg", price: 17000, late: 20000, decimal: true }, { name: "Cake kely", unit: "isa", price: 5000, late: 0 },
+               { name: "Cake lehibe", unit: "isa", price: 10000, late: 0 }, { name: "Gateau crème", unit: "isa", price: 25000, late: 0 }],
     late_label: "Janoary 2027",
     deliveries: ["2026-12-24", "2026-12-31"]
   };
@@ -113,53 +114,63 @@
   }
   function dotted(o, x1, x2, y) { o.line(x1, y, x2, y, { c: LINE, lw: 0.2, dash: [0.6, 0.8] }); }
 
+  /* products shown on the ticket: 1–4 boxes. Two products with the same first word
+     (e.g. "Cake kely" 5 000 and "Cake lehibe" 10 000) share one box: "Cake – 5 000 Ar na 10 000 Ar". */
+  function boxes() {
+    const L = (cfg.products || []).filter(Boolean), out = [];
+    L.forEach(p => {
+      const first = p.name.split(" ")[0].toLowerCase(), prev = out[out.length - 1];
+      if (prev && prev.key === first && prev.items.length < 2 && L.length > 3 && !p.late && !prev.items[0].late) prev.items.push(p);
+      else out.push({ key: first, items: [p] });
+    });
+    return out.map(b => {
+      const P = b.items, unit = P[0].unit && P[0].unit !== "isa" ? " / " + P[0].unit : "";
+      const lateNote = P[0].late ? "(" + ar(P[0].late) + " Ar" + unit + " raha aloa " + (cfg.late_label || "tara") + ")" : "";
+      if (P.length === 1) return { name: P[0].name, price: ar(P[0].price) + " Ar" + unit, qty: P[0].decimal ? "Kilao:" : "Isa:", note: lateNote };
+      return { name: P[0].name.split(" ")[0], price: P.map(p => ar(p.price) + " Ar").join("  na  "), qty: "Isa:", note: "" };
+    });
+  }
+
   /* one ticket, top at y0 */
   function ticketOps(o, n, y0) {
-    const P = cfg.prices, no = tkNo(n);
+    const no = tkNo(n);
     const xS = X0 + 1.5, xM = X0 + STUB + 2.5, xQ = X0 + TK_W - 33, mainW = xQ - xM - 2;
+    const hasLate = (cfg.products || []).some(p => p && p.late);
     // frame and stub tint
-    o.rect(X0 + 0.8, y0 + 1, TK_W - 1.6, TK_H - 2, { fill: [246, 248, 253], stroke: GOLD, lw: 0.35, r: 2.2, clipStub: true });
+    o.rect(X0 + 0.8, y0 + 1, TK_W - 1.6, TK_H - 2, { fill: [246, 248, 253], stroke: GOLD, lw: 0.35, r: 2.2 });
     o.rect(X0 + STUB, y0 + 1.15, TK_W - STUB - 1, TK_H - 2.3, { fill: [255, 255, 255] });
     o.line(X0 + STUB, y0 + 2.5, X0 + STUB, y0 + TK_H - 2.5, { c: GREY, lw: 0.25, dash: [1.2, 1] });
     o.rect(X0 + 0.8, y0 + 1, TK_W - 1.6, TK_H - 2, { stroke: GOLD, lw: 0.35, r: 2.2 });
 
-    // stub (kept by the seller)
-    o.text(xS + 1, y0 + 6.2, "ZA SPaFi Toliara", "B", 7, NAVY);
-    o.text(xS + 1, y0 + 12.4, "N° " + no, "B", 14, INK);
+    // stub (kept by the seller): number + QR (to enter the sale later), then lines to write on
+    const qs = 14.5, qx = X0 + STUB - qs - 2.2;
+    o.qr("ZAT-" + no, qx, y0 + 2.8, qs);
+    o.text(xS + 1, y0 + 6.2, "ZA SPaFi Toliara", "B", 6.6, NAVY);
+    o.text(xS + 1, y0 + 12.2, "N° " + no, "B", 13, INK);
     const st = cfg.title;
-    o.text(xS + 1, y0 + 16.4, st, "R", fitText(st, "R", 6.2, STUB - 5, 4.5), GREY);
-    const rows = [["Mpividy:"], ["Finday:"], P.hena_late ? ["@hena"] : ["Hena kisoa:", "kg"], ["Cake " + ar(P.c5) + ":", "", "Cake " + ar(P.c10) + ":"], ["Gateau crème:"], ["Vola:", "Ar"], ["Mpivarotra:"]];
+    o.text(xS + 1, y0 + 16.2, st, "R", fitText(st, "R", 5.6, qx - xS - 2, 4), GREY);
+    const end = X0 + STUB - 2.5;
+    const rows = [["Mpividy:"], ["Finday:"], ["Kaomandy:"], [""], ["Vola:", "Ar"]];
+    if (hasLate) rows.push(["@late"]);
     if (dels().length) rows.push(["@delivery"]);
-    const step = rows.length > 7 ? 4.25 : 4.75;
+    rows.push(["Mpivarotra:"]);
+    const top = y0 + 21.4, step = Math.min(4.7, (TK_H - 25.5) / rows.length);
     rows.forEach((r, i) => {
-      const y = y0 + 21.6 + i * step, end = X0 + STUB - 2.5;
-      if (r[0] === "@hena") {           // Hena kisoa: ....... kg  ☐ Jan.
-        const w = o.text(xS + 1, y, "Hena kisoa:", "R", 6.6);
-        const lab = String(cfg.late_label || "").split(" ")[0].slice(0, 3) + ".", lw = width(lab, "R", 6.1);
-        const bx = end - lw - 3.2;
-        o.text(bx - 1.6, y, "kg", "R", 6.6, INK, "r");
-        dotted(o, xS + 2 + w, bx - 1.6 - width("kg", "R", 6.6) - 1, y);
-        o.rect(bx, y - 2.2, 2.4, 2.4, { stroke: INK, lw: 0.2 });
-        o.text(bx + 3.1, y, lab, "R", 6.1);
+      const y = top + i * step;
+      if (r[0] === "@late") {           // ☐ aloa Janoary 2027
+        o.rect(xS + 1, y - 2.2, 2.4, 2.4, { stroke: INK, lw: 0.2 });
+        o.text(xS + 4.4, y, "Aloa " + (cfg.late_label || "tara"), "R", fitText("Aloa " + (cfg.late_label || "tara"), "R", 6.1, end - xS - 5, 4.5));
         return;
       }
-      if (r[0] === "@delivery") {       // ☐ 24/12  ☐ 31/12
+      if (r[0] === "@delivery") {       // Fanaterana: ☐ 24/12  ☐ 31/12
         let x = xS + 1 + o.text(xS + 1, y, "Fanaterana:", "R", 6.1) + 1.5;
         dels().forEach(d => { o.rect(x, y - 2.2, 2.4, 2.4, { stroke: INK, lw: 0.2 }); x += 3.2; x += o.text(x, y, dm(d), "B", 6.1) + 2.2; });
         return;
       }
-      if (r.length === 3) {             // two cakes on one line
-        const w1 = o.text(xS + 1, y, r[0], "R", 6.1);
-        const mid = xS + 1 + (end - xS - 1) / 2;
-        dotted(o, xS + 2 + w1, mid - 1, y);
-        const w2 = o.text(mid, y, r[2], "R", 6.1);
-        dotted(o, mid + w2 + 1, end, y);
-        return;
-      }
-      const w = o.text(xS + 1, y, r[0], "R", 6.6);
-      const unitW = r[1] ? width(r[1], "R", 6.6) + 1 : 0;
+      const w = r[0] ? o.text(xS + 1, y, r[0], "R", 6.5) : -1;
+      const unitW = r[1] ? width(r[1], "R", 6.5) + 1 : 0;
       dotted(o, xS + 2 + w, end - unitW, y);
-      if (r[1]) o.text(end, y, r[1], "R", 6.6, INK, "r");
+      if (r[1]) o.text(end, y, r[1], "R", 6.5, INK, "r");
     });
 
     // main part: official header
@@ -177,23 +188,18 @@
     while (lines.length > 4 && fs > 5.4) { fs -= 0.2; lines = wrap(cfg.text, "R", fs, mainW); }
     const lh = fs * PT * 1.18;
     lines.slice(0, 5).forEach((l, i) => o.text(xM + mainW / 2, y0 + 25.6 + i * lh, l, "R", fs, INK, "c"));
-    // prices: three boxes
-    const by = y0 + TK_H - 18.2, bh = 14.6, gap = 1.6, bw = (mainW - 2 * gap) / 3;
-    const boxes = [
-      ["Hena kisoa", ar(P.hena) + " Ar / kg", "Kilao:", P.hena_late ? "(" + ar(P.hena_late) + " Ar raha aloa " + (cfg.late_label || "") + ")" : ""],
-      ["Cake", ar(P.c5) + " Ar  na  " + ar(P.c10) + " Ar", "Isa:"],
-      ["Gateau crème", ar(P.gat) + " Ar", "Isa:"]
-    ];
-    boxes.forEach((b, i) => {
+    // products: one box each (1–4)
+    const B = boxes(), note = B.some(z => z.note);
+    const by = y0 + TK_H - 18.2, bh = 14.6, gap = 1.6, bw = B.length ? (mainW - (B.length - 1) * gap) / B.length : mainW;
+    B.forEach((b, i) => {
       const x = xM + i * (bw + gap);
       o.rect(x, by, bw, bh, { fill: CREAM, stroke: GOLD, lw: 0.3, r: 1.5 });
-      const note = boxes.some(z => z[3]);
-      o.text(x + bw / 2, by + (note ? 3.7 : 4.2), b[0], "B", 7.6, NAVY, "c");
-      o.text(x + bw / 2, by + (note ? 7.0 : 8.1), b[1], "B", fitText(b[1], "B", 7, bw - 3, 5), INK, "c");
-      if (b[3]) o.text(x + bw / 2, by + 9.7, b[3], "R", fitText(b[3], "R", 5.4, bw - 2.5, 4), GREY, "c");
+      o.text(x + bw / 2, by + (note ? 3.7 : 4.2), b.name, "B", fitText(b.name, "B", 7.6, bw - 2.5, 5), NAVY, "c");
+      o.text(x + bw / 2, by + (note ? 7.0 : 8.1), b.price, "B", fitText(b.price, "B", 7, bw - 3, 5), INK, "c");
+      if (b.note) o.text(x + bw / 2, by + 9.7, b.note, "R", fitText(b.note, "R", 5.4, bw - 2.5, 4), GREY, "c");
       const ly = by + (note ? 13.0 : 12.2);
-      const w = o.text(x + 3, ly, b[2], "R", 6.3);
-      dotted(o, x + 4 + w, x + bw - 3, ly);
+      const w = o.text(x + 2.5, ly, b.qty, "R", 6.3);
+      dotted(o, x + 3.5 + w, x + bw - 2.5, ly);
     });
     // QR + number
     o.qr("ZAT-" + no, xQ + 2.5, y0 + 4.2, 27);
@@ -281,15 +287,14 @@
   /* ---------- report PDF ---------- */
   const ST_LABEL = { held: "Tsy mbola lafo", unpaid: "Tsy voaloa", part: "Ampahany", paid: "Voaloa", back: "Naverina" };
   function products(t) {
-    const P = cfg.prices, out = [];
-    if (t.hena) out.push(String(t.hena).replace(".", ",") + " kg hena" + (t.late ? " (" + ar(P.hena_late) + ")" : ""));
-    if (t.c5) out.push(t.c5 + "× cake " + ar(P.c5));
-    if (t.c10) out.push(t.c10 + "× cake " + ar(P.c10));
-    if (t.gat) out.push(t.gat + "× gateau");
-    return out.join(", ");
+    return (cfg.products || []).map((p, i) => {
+      const q = (t.q || [])[i];
+      if (!p || !q) return "";
+      return (p.unit !== "isa" ? String(q).replace(".", ",") + " " + p.unit + " " : q + "× ") + p.name + (t.late && p.late ? " (" + ar(p.late) + ")" : "");
+    }).filter(Boolean).join(", ");
   }
   function reportPdf() {
-    const doc = newDoc(), M = 14, W = PAGE_W - 2 * M, s = report.summary, P = cfg.prices;
+    const doc = newDoc(), M = 14, W = PAGE_W - 2 * M, s = report.summary;
     let y = 0, page = 1;
     const T = (x, yy, t, f, sz, c, al) => {
       doc.setFont(PDF_FONT[f][0], PDF_FONT[f][1]); doc.setFontSize(sz); const col = c || INK; doc.setTextColor(col[0], col[1], col[2]);
@@ -333,19 +338,17 @@
     T(PAGE_W / 2, y + 10, "Tatitra ny tapakila · " + report.date, "R", 9, GREY, "c");
     y += 17;
     T(M, y, "1. Vokatra namidy (tokony hokarakaraina)", "B", 10, NAVY); y += 3;
-    table([{ w: 70, t: "Vokatra" }, { w: 36, t: "Isa", al: "r" }, { w: 36, t: "Vidiny", al: "r" }, { w: W - 142, t: "Vola", al: "r" }], [
-      { cells: ["Hena kisoa (kg)" + (s.hena_late ? " – " + String(s.hena_late).replace(".", ",") + " kg aloa " + cfg.late_label : ""), String(s.hena).replace(".", ","),
-                ar(P.hena) + (P.hena_late ? " / " + ar(P.hena_late) : "") + " Ar", ar(s.hena_amount != null ? s.hena_amount : s.hena * P.hena) + " Ar"] },
-      { cells: ["Cake " + ar(P.c5) + " Ar", s.c5, ar(P.c5) + " Ar", ar(s.c5 * P.c5) + " Ar"] },
-      { cells: ["Cake " + ar(P.c10) + " Ar", s.c10, ar(P.c10) + " Ar", ar(s.c10 * P.c10) + " Ar"] },
-      { cells: ["Gateau crème", s.gat, ar(P.gat) + " Ar", ar(s.gat * P.gat) + " Ar"] },
-      { cells: ["Fitambarany", "", "", ar((s.hena_amount != null ? s.hena_amount : s.hena * P.hena) + s.c5 * P.c5 + s.c10 * P.c10 + s.gat * P.gat) + " Ar"], bold: true }
-    ]);
+    const totalP = s.products.reduce((a, p) => a + p.amount, 0);
+    table([{ w: 80, t: "Vokatra" }, { w: 30, t: "Isa", al: "r" }, { w: 36, t: "Vidiny", al: "r" }, { w: W - 146, t: "Vola", al: "r" }],
+      s.products.map(p => ({ cells: [p.name + (p.unit !== "isa" ? " (" + p.unit + ")" : "") + (p.qty_late ? " – " + String(p.qty_late).replace(".", ",") + " aloa " + cfg.late_label : ""),
+                                     String(p.qty).replace(".", ","), ar(p.price) + (p.late ? " / " + ar(p.late) : "") + " Ar", ar(p.amount) + " Ar"] }))
+        .concat([{ cells: ["Fitambarany", "", "", ar(totalP) + " Ar"], bold: true }]));
     if (s.deliveries && s.deliveries.length) {
       T(M, y, "Isaky ny daty fanaterana", "B", 10, NAVY); y += 3;
-      table([{ w: 40, t: "Daty fanaterana" }, { w: 22, t: "Tapakila", al: "r" }, { w: 26, t: "Hena (kg)", al: "r" }, { w: 22, t: "Cake " + ar(P.c5), al: "r" },
-             { w: 22, t: "Cake " + ar(P.c10), al: "r" }, { w: 20, t: "Gateau", al: "r" }, { w: W - 152, t: "Vola", al: "r" }],
-        s.deliveries.map(x => ({ cells: [x.date ? dmy(x.date) : "Tsy voafaritra", x.tickets, String(x.hena).replace(".", ","), x.c5, x.c10, x.gat, ar(x.due) + " Ar"] })));
+      const pw = Math.min(30, (W - 40 - 20 - 26) / Math.max(1, s.products.length));
+      table([{ w: 40, t: "Daty fanaterana" }, { w: 20, t: "Tapakila", al: "r" }].concat(s.products.map(p => ({ w: pw, t: p.name, al: "r" })))
+              .concat([{ w: W - 60 - pw * s.products.length, t: "Vola", al: "r" }]),
+        s.deliveries.map(x => ({ cells: [x.date ? dmy(x.date) : "Tsy voafaritra", x.tickets].concat(s.products.map(p => String(x.q[p.i]).replace(".", ","))).concat([ar(x.due) + " Ar"]) })));
     }
     T(M, y, "2. Tapakila sy vola", "B", 10, NAVY); y += 3;
     table([{ w: 95, t: "" }, { w: W - 95, t: "", al: "r" }], [
@@ -383,26 +386,28 @@
   }
   function demoReport() {
     const names = { "ZA-001": "Rakoto Jean", "ZA-002": "Rasoa Mialy", "ZA-003": "Randria Hery" };
-    const tickets = [];
+    const PR = DEMO_CFG.products, tickets = [];
     for (let n = 1; n <= 15; n++) {
       const id = "ZA-00" + (1 + (n - 1) % 3), sold = n % 4 !== 0;
-      const t = { n: tkNo(n), member_id: id, member_name: names[id], buyer: sold ? "Mpividy " + n : "", phone: sold ? "034 11 222 " + (10 + n) : "", delivery: sold ? (n % 2 ? "2026-12-24" : "2026-12-31") : "",
-                  hena: sold && n % 2 ? 1.5 : 0, c5: sold && n % 3 === 0 ? 2 : 0, c10: sold && n % 5 === 0 ? 1 : 0, gat: sold && n % 2 === 0 ? 1 : 0 };
-      t.late = t.hena > 0 && n % 7 === 0;
-      t.due = Math.round(t.hena * (t.late ? 20000 : 17000) + t.c5 * 5000 + t.c10 * 10000 + t.gat * 25000);
+      const t = { n: tkNo(n), member_id: id, member_name: names[id], buyer: sold ? "Mpividy " + n : "", phone: sold ? "034 11 222 " + (10 + n) : "",
+                  delivery: sold ? (n % 2 ? "2026-12-24" : "2026-12-31") : "",
+                  q: sold ? [n % 2 ? 1.5 : 0, n % 3 === 0 ? 2 : 0, n % 5 === 0 ? 1 : 0, n % 2 === 0 ? 1 : 0] : [0, 0, 0, 0] };
+      t.late = sold && t.q[0] > 0 && n % 7 === 0;
+      t.due = Math.round(PR.reduce((a, p, i) => a + t.q[i] * (t.late && p.late ? p.late : p.price), 0));
       t.paid = !sold ? 0 : n % 3 === 1 ? t.due : n % 3 === 2 ? Math.round(t.due / 2) : 0;
       t.code = !sold ? "held" : t.paid >= t.due ? "paid" : t.paid > 0 ? "part" : "unpaid";
       tickets.push(t);
     }
-    const sold = tickets.filter(t => t.code !== "held"), sum = k => sold.reduce((a, t) => a + t[k], 0);
+    const sold = tickets.filter(t => t.code !== "held"), sum = f => sold.reduce((a, t) => a + f(t), 0);
     const members = Object.keys(names).map(id => {
       const mine = tickets.filter(t => t.member_id === id), ms = mine.filter(t => t.code !== "held");
       return { id, name: names[id], taken: mine.length, sold: ms.length, unpaid: ms.filter(t => t.code !== "paid").length, due: ms.reduce((a, t) => a + t.due, 0), paid: ms.reduce((a, t) => a + t.paid, 0) };
     });
+    const products = PR.map((p, i) => ({ i, name: p.name, unit: p.unit, price: p.price, late: p.late, qty: sum(t => t.q[i]), qty_late: p.late ? sold.filter(t => t.late).reduce((a, t) => a + t.q[i], 0) : 0,
+                                         amount: sum(t => t.q[i] * (t.late && p.late ? p.late : p.price)) }));
     return { ok: true, cfg: DEMO_CFG, tickets, date: new Date().toISOString().slice(0, 16).replace("T", " "),
-             summary: { tickets: 15, sold: sold.length, held: 15 - sold.length, back: 0, hena: sum("hena"),
-                        hena_late: sold.filter(t => t.late).reduce((a, t) => a + t.hena, 0), hena_amount: sold.reduce((a, t) => a + t.hena * (t.late ? 20000 : 17000), 0), c5: sum("c5"), c10: sum("c10"), gat: sum("gat"), due: sum("due"), paid: sum("paid"), members,
-                        deliveries: DEMO_CFG.deliveries.map(d => { const a = sold.filter(t => t.delivery === d), sm = k => a.reduce((x, t) => x + t[k], 0); return { date: d, tickets: a.length, hena: sm("hena"), c5: sm("c5"), c10: sm("c10"), gat: sm("gat"), due: sm("due") }; }) } };
+             summary: { tickets: 15, sold: sold.length, held: 15 - sold.length, back: 0, due: sum(t => t.due), paid: sum(t => t.paid), members, products,
+                        deliveries: DEMO_CFG.deliveries.map(d => { const a = sold.filter(t => t.delivery === d); return { date: d, tickets: a.length, q: PR.map((p, i) => a.reduce((x, t) => x + t.q[i], 0)), due: a.reduce((x, t) => x + t.due, 0) }; }) } };
   }
   async function load() {
     if (!(window.SITE_CONFIG || {}).API_URL) { demo = true; return demoReport(); }
@@ -411,7 +416,7 @@
   }
 
   function summaryHTML() {
-    const { t, esc, money } = Z(), s = report.summary, P = cfg.prices;
+    const { t, esc, money } = Z(), s = report.summary;
     return `
       <div class="tk-sum tk-sum--wide">
         <div><strong>${s.tickets}</strong><span>${t("tk.r_given")}</span></div>
@@ -420,13 +425,10 @@
         <div><strong>${money(s.due - s.paid)}</strong><span>${t("tk.rest")}</span></div>
       </div>
       <table class="table tk-table"><thead><tr><th>${t("tk.r_product")}</th><th class="num">${t("tk.r_qty")}</th><th class="num">${t("tk.r_amount")}</th></tr></thead><tbody>
-        <tr><td>Hena kisoa (kg)${s.hena_late ? ` <span class="muted small">(${String(s.hena_late).replace(".", ",")} kg ${esc(cfg.late_label || "")})</span>` : ""}</td><td class="num">${String(s.hena).replace(".", ",")}</td><td class="num">${money(s.hena_amount != null ? s.hena_amount : s.hena * P.hena)}</td></tr>
-        <tr><td>Cake ${ar(P.c5)} Ar</td><td class="num">${s.c5}</td><td class="num">${money(s.c5 * P.c5)}</td></tr>
-        <tr><td>Cake ${ar(P.c10)} Ar</td><td class="num">${s.c10}</td><td class="num">${money(s.c10 * P.c10)}</td></tr>
-        <tr><td>Gateau crème</td><td class="num">${s.gat}</td><td class="num">${money(s.gat * P.gat)}</td></tr>
-        <tr class="tk-total-row"><td>${t("donors.total")}</td><td></td><td class="num">${money((s.hena_amount != null ? s.hena_amount : s.hena * P.hena) + s.c5 * P.c5 + s.c10 * P.c10 + s.gat * P.gat)}</td></tr></tbody></table>
-      ${(s.deliveries || []).length ? `<div class="table-wrap"><table class="table tk-table"><thead><tr><th>${t("tk.delivery")}</th><th class="num">${t("tk.sold")}</th><th class="num">Hena (kg)</th><th class="num">Cake</th><th class="num">Gateau</th></tr></thead><tbody>
-        ${s.deliveries.map(x => `<tr><td>${x.date ? dmy(x.date) : t("tk.no_delivery")}</td><td class="num">${x.tickets}</td><td class="num">${String(x.hena).replace(".", ",")}</td><td class="num">${x.c5 + x.c10} <span class="muted small">(${x.c5} + ${x.c10})</span></td><td class="num">${x.gat}</td></tr>`).join("")}
+        ${s.products.map(p => `<tr><td>${esc(p.name)}${p.unit !== "isa" ? ` <span class="muted small">(${esc(p.unit)})</span>` : ""}${p.qty_late ? ` <span class="muted small">· ${String(p.qty_late).replace(".", ",")} ${esc(cfg.late_label || "")}</span>` : ""}</td><td class="num">${String(p.qty).replace(".", ",")}</td><td class="num">${money(p.amount)}</td></tr>`).join("")}
+        <tr class="tk-total-row"><td>${t("donors.total")}</td><td></td><td class="num">${money(s.products.reduce((a, p) => a + p.amount, 0))}</td></tr></tbody></table>
+      ${(s.deliveries || []).length ? `<div class="table-wrap"><table class="table tk-table"><thead><tr><th>${t("tk.delivery")}</th><th class="num">${t("tk.sold")}</th>${s.products.map(p => `<th class="num">${esc(p.name)}</th>`).join("")}</tr></thead><tbody>
+        ${s.deliveries.map(x => `<tr><td>${x.date ? dmy(x.date) : t("tk.no_delivery")}</td><td class="num">${x.tickets}</td>${s.products.map(p => `<td class="num">${String(x.q[p.i]).replace(".", ",")}</td>`).join("")}</tr>`).join("")}
       </tbody></table></div>` : ""}
       <div class="table-wrap"><table class="table tk-table"><thead><tr><th>${t("m.col_member")}</th><th class="num">${t("tk.taken")}</th><th class="num">${t("tk.sold")}</th><th class="num">${t("tk.r_due")}</th><th class="num">${t("tk.received")}</th></tr></thead><tbody>
         ${s.members.map(g => `<tr><td>${esc(g.name)} <span class="muted small">${esc(g.id)}</span></td><td class="num">${g.taken}</td><td class="num">${g.sold}</td><td class="num">${money(g.due)}</td><td class="num">${money(g.paid)}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">${t("tk.none")}</td></tr>`}

@@ -73,16 +73,18 @@
   /* test mode: tickets 0001–0005 given to ZA-001 */
   let demoTk = null;
   function demoTickets(b) {
-    const cfg = { title: "Opération fety faran'ny taona", text: "", prices: { hena: 17000, c5: 5000, c10: 10000, gat: 25000, hena_late: 20000 }, late_label: "Janoary 2027", deliveries: ["2026-12-24", "2026-12-31"] };
-    if (!demoTk) demoTk = ["0001", "0002", "0003", "0004", "0005"].map(n => ({ n, member_id: "ZA-001", member_name: "Rakoto Jean", buyer: "", phone: "", hena: 0, c5: 0, c10: 0, gat: 0, due: 0, paid: 0, code: "held", status: "Eny amin'ny mpikambana", note: "" }));
+    const cfg = { title: "Opération fety faran'ny taona", text: "", late_label: "Janoary 2027", deliveries: ["2026-12-24", "2026-12-31"],
+                  products: [{ name: "Hena kisoa", unit: "kg", price: 17000, late: 20000, decimal: true }, { name: "Cake kely", unit: "isa", price: 5000, late: 0 },
+                             { name: "Cake lehibe", unit: "isa", price: 10000, late: 0 }, { name: "Gateau crème", unit: "isa", price: 25000, late: 0 }] };
+    if (!demoTk) demoTk = ["0001", "0002", "0003", "0004", "0005"].map(n => ({ n, member_id: "ZA-001", member_name: "Rakoto Jean", buyer: "", phone: "", q: [0, 0, 0, 0], due: 0, paid: 0, code: "held", status: "Eny amin'ny mpikambana", note: "" }));
     const no = v => { const m = String(v || "").toUpperCase().replace(/^ZAT-?/, "").match(/^0*(\d{1,5})$/); return m && +m[1] ? ("000" + +m[1]).slice(-4) : ""; };
     if (b.action === "tickets_mine") return { ok: true, cfg, tickets: JSON.parse(JSON.stringify(demoTk)), can_manage: true };
     const n = no(b.n), t = demoTk.find(x => x.n === n);
     if (!n) return { ok: false, error: "bad_ticket" };
     if (b.action === "ticket_get") return t ? { ok: true, cfg, ticket: Object.assign({}, t) } : (n === "0009" ? { ok: false, error: "not_yours", holder: "Rasoa Mialy" } : { ok: true, cfg, ticket: { n, code: "free" }, claim: true });
     const x = t || (demoTk[demoTk.length] = { n, member_id: "ZA-001", member_name: "Rakoto Jean" });
-    Object.assign(x, { buyer: b.buyer, phone: b.phone, hena: +b.hena || 0, c5: +b.c5 || 0, c10: +b.c10 || 0, gat: +b.gat || 0, paid: +b.paid || 0, note: b.note || "", delivery: cfg.deliveries.indexOf(b.delivery) >= 0 ? b.delivery : "", late: !!b.late && +b.hena > 0 });
-    x.due = Math.round(x.hena * (x.late ? 20000 : 17000) + x.c5 * 5000 + x.c10 * 10000 + x.gat * 25000);
+    Object.assign(x, { buyer: b.buyer, phone: b.phone, q: (b.q || []).map(v => +v || 0), paid: +b.paid || 0, note: b.note || "", delivery: cfg.deliveries.indexOf(b.delivery) >= 0 ? b.delivery : "", late: !!b.late });
+    x.due = tkDue(x, cfg);
     if (!x.buyer && x.due > 0) return { ok: false, error: "missing_buyer" };
     x.code = !x.buyer && !x.due ? "held" : x.paid >= x.due && x.due > 0 ? "paid" : x.paid > 0 ? "part" : "unpaid";
     return { ok: true, ticket: Object.assign({}, x) };
@@ -265,7 +267,8 @@
   let tkLoading = false, tkForm = null, tkMsg = "", tkErr = "", tkBusy = false;
   const TK_ST = { held: "tk.st_held", unpaid: "tk.st_unpaid", part: "tk.st_part", paid: "tk.st_paid", free: "tk.st_free" };
   const tkNo = v => { const m = String(v || "").trim().toUpperCase().replace(/^ZAT-?/, "").match(/^0*(\d{1,5})$/); return m && +m[1] ? ("000" + +m[1]).slice(-Math.max(4, String(+m[1]).length)) : ""; };
-  function tkDue(x, P) { return Math.round((+x.hena || 0) * (x.late && P.hena_late ? P.hena_late : P.hena) + (+x.c5 || 0) * P.c5 + (+x.c10 || 0) * P.c10 + (+x.gat || 0) * P.gat); }
+  /* amount of a ticket: quantity × price of each product (late price when "aloa tara" and the product has one) */
+  function tkDue(x, cfg) { return Math.round((cfg.products || []).reduce((s, p, i) => s + (p ? (+((x.q || [])[i]) || 0) * (x.late && p.late ? p.late : p.price) : 0), 0)); }
   async function loadTickets() {
     if (tkLoading) return;
     tkLoading = true; tkErr = "";
@@ -313,8 +316,8 @@
   }
   function tkFormHTML() {
     const { t, esc, money } = Z();
-    const x = tkForm, P = tk.cfg.prices;
-    const num = (name, step, label) => `<div><label>${label}</label><input name="${name}" type="number" inputmode="decimal" min="0" step="${step}" value="${x[name] ? esc(x[name]) : ""}" placeholder="0"></div>`;
+    const x = tkForm, C = tk.cfg, PR = C.products || [];
+    const lateP = PR.filter(p => p && p.late);
     return `
       <form class="card form tk-form" id="tk-form">
         <h3>🎟 N° ${esc(x.n)}</h3>
@@ -323,10 +326,10 @@
         <div><label>${t("tk.buyer")} <span class="req">*</span></label><input name="buyer" maxlength="120" value="${esc(x.buyer || "")}" autocomplete="off"></div>
         <div><label>${t("tk.phone")}</label><input name="phone" type="tel" inputmode="tel" value="${esc(x.phone || "")}" placeholder="034 00 000 00"></div>
         <fieldset class="tk-prod"><legend>${t("tk.products")}</legend>
-          <div class="row">${num("hena", "0.5", t("tk.p_hena", { p: money(P.hena) }))}${num("gat", "1", t("tk.p_gat", { p: money(P.gat) }))}</div>
-          ${P.hena_late ? `<label class="choice tk-late"><input type="checkbox" name="late"${x.late ? " checked" : ""}> ${t("tk.late", { when: esc(tk.cfg.late_label || ""), p: money(P.hena_late) })}</label>` : ""}
-          <div class="row">${num("c5", "1", t("tk.p_cake", { p: money(P.c5) }))}${num("c10", "1", t("tk.p_cake", { p: money(P.c10) }))}</div>
-          <p class="tk-total">${t("tk.total")}: <strong id="tk-total">${money(tkDue(x, P))}</strong></p>
+          <div class="tk-qgrid">${PR.map((p, i) => p ? `<div><label>${esc(p.name)} <span class="muted small">(${money(p.price)}${p.unit && p.unit !== "isa" ? " / " + esc(p.unit) : ""})</span></label>
+            <input name="q${i}" type="number" inputmode="decimal" min="0" step="${p.decimal ? "0.5" : "1"}" value="${(x.q || [])[i] ? esc(x.q[i]) : ""}" placeholder="0"></div>` : "").join("")}</div>
+          ${lateP.length ? `<label class="choice tk-late"><input type="checkbox" name="late"${x.late ? " checked" : ""}> ${t("tk.late2", { what: esc(lateP.map(p => p.name).join(", ")), when: esc(C.late_label || ""), p: lateP.map(p => money(p.late) + (p.unit !== "isa" ? "/" + esc(p.unit) : "")).join(", ") })}</label>` : ""}
+          <p class="tk-total">${t("tk.total")}: <strong id="tk-total">${money(tkDue(x, C))}</strong></p>
         </fieldset>
         ${(tk.cfg.deliveries || []).length ? `<fieldset class="tk-del"><legend>${t("tk.delivery")}</legend>
           ${tk.cfg.deliveries.map(d => `<label class="choice"><input type="radio" name="delivery" value="${esc(d)}"${x.delivery === d ? " checked" : ""}> ${esc(Z().fmtDate(d))}</label>`).join("")}
@@ -361,10 +364,10 @@
   async function saveTicket(f) {
     const { t } = Z();
     const v = k => f.elements[k].value.trim();
-    const x = { n: tkForm.n, buyer: v("buyer").replace(/\s+/g, " "), phone: v("phone"), hena: v("hena"), c5: v("c5"), c10: v("c10"), gat: v("gat"), paid: v("paid"), note: v("note"),
+    const x = { n: tkForm.n, buyer: v("buyer").replace(/\s+/g, " "), phone: v("phone"), q: [0, 1, 2, 3].map(i => (f.elements["q" + i] ? f.elements["q" + i].value.trim() : "")), paid: v("paid"), note: v("note"),
                 delivery: (f.querySelector("input[name=delivery]:checked") || {}).value || "", late: !!(f.elements.late && f.elements.late.checked) };
     Object.assign(tkForm, x);
-    const due = tkDue(x, tk.cfg.prices);
+    const due = tkDue(x, tk.cfg);
     tkErr = "";
     if (!x.buyer && due > 0) { tkErr = t("tk.need_buyer"); render(); return; }
     if (x.phone && x.phone.replace(/\D/g, "").length < 9) { tkErr = t("err.bad_phone"); render(); return; }
@@ -1422,9 +1425,9 @@
     if (tkn) tkn.addEventListener("submit", e => { e.preventDefault(); openTicket(tkn.elements.n.value); });
     const tkf = root.querySelector("#tk-form");
     if (tkf) {
-      const cur = () => { const g = k => tkf.elements[k].value; return tkDue({ hena: g("hena"), c5: g("c5"), c10: g("c10"), gat: g("gat"), late: !!(tkf.elements.late && tkf.elements.late.checked) }, tk.cfg.prices); };
+      const cur = () => tkDue({ q: [0, 1, 2, 3].map(i => (tkf.elements["q" + i] ? tkf.elements["q" + i].value : 0)), late: !!(tkf.elements.late && tkf.elements.late.checked) }, tk.cfg);
       const upd = () => { const el = root.querySelector("#tk-total"); if (el) el.textContent = Z().money(cur()); };
-      ["hena", "c5", "c10", "gat"].forEach(k => tkf.elements[k].addEventListener("input", upd));
+      [0, 1, 2, 3].forEach(i => { if (tkf.elements["q" + i]) tkf.elements["q" + i].addEventListener("input", upd); });
       if (tkf.elements.late) tkf.elements.late.addEventListener("change", upd);
       tkf.querySelector("[data-tk-full]").addEventListener("click", () => { tkf.elements.paid.value = cur() || ""; });
       tkf.addEventListener("submit", e => { e.preventDefault(); saveTicket(tkf); });

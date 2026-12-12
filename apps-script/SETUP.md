@@ -353,23 +353,29 @@ Welcome SMS for new members now reads: "Tongasoa atao amin'ny fikambanana ZA SPa
 ### 5.23 Sale tickets (Tapakila) – "Opération fety faran'ny taona"
 
 - Paste the new `Code.gs` → **New version**, run **setup** once: it creates the tab **Tapakila** and adds the
-  **Tapakila: …** rows to **Fikirana** (title, text, prices: hena kisoa per kg, cake kely, cake lehibe, gateau crème).
-  Change them there; the tickets, the app and the report use them.
+  **Tapakila: …** rows to **Fikirana**. Everything printed on the ticket and used by the app comes from these rows:
+  - **Tapakila: lohateny** – title; **Tapakila: hafatra** – the text.
+  - **Tapakila: vokatra 1 … 4** – one product per row: `Anarana | ohatra | vidiny | vidiny aloa tara`,
+    e.g. `Hena kisoa | kg | 17000 | 20000`, `Cake kely | isa | 5000`. With `kg` (or l, m) half quantities are allowed.
+    The 4th part (late price) is optional. Leave a row empty to use fewer products (1 to 4).
+    Two products starting with the same word (Cake kely / Cake lehibe) share one box on the ticket.
+  - **Tapakila: fotoana aloa tara** – when the late price applies (e.g. Janoary 2027).
+  - **Tapakila: daty fanaterana** – delivery dates, e.g. `2026-12-24, 2026-12-31` (up to 3; empty = none).
 - **Print the tickets**: page **tapakila.html** (link in the phone app "Hanome tapakila" and in the members' page
-  Hafa → Tapakila). Choose the numbers (e.g. 1 → 100): A4 PDF, 5 tickets per page, each with a stub for the seller,
-  the official header, the text, the prices and a QR code (`ZAT-0001`). Print at 100 % (actual size), then cut.
+  Hafa → Tapakila). Choose the numbers: A4 PDF, 5 tickets per page. Each ticket has a stub for the seller (with its own
+  QR code, so the sale can be entered later from the stub), the official header, the text, the products and prices,
+  the delivery dates and a QR code (`ZAT-0001`). Print at 100 % (actual size), then cut.
 - **Give tickets to a member** (Birao, Mpitahiry vola – phone app → 🎟 Hanome tapakila): scan the member's card, then
   every ticket he/she takes (or type "1-20, 25"), then **Tehirizina**. ↩ takes back an unsold ticket.
   A sold ticket is never moved to another member.
-- **Sell** (every member – members' page → Hafa → Tapakila, or the 🎟 block on Fandraisana): scan the ticket or type
-  its number, write the buyer, phone, products and amount paid. The amount due, the rest and the status are computed.
-  A ticket that was not given to anyone becomes the seller's when saved.
-- **Delivery date**: Fikirana → **Tapakila: daty fanaterana** (e.g. `2026-12-24, 2026-12-31`). The dates are printed on the
-  ticket (boxes to tick) and chosen in the sale form; the report gives the products to prepare for each date.
-- **Pork paid later**: Fikirana → **Tapakila: hena kisoa aloa tara (Ar/kg)** (20 000) and **Tapakila: fotoana aloa tara**
-  (Janoary 2027). In the sale form, tick "aloa amin'ny Janoary 2027": the pork is then counted at 20 000 Ar/kg
-  (column **Hena aloa tara** = Eny). Put 0 to remove this option.
-- **Report**: tab **Tatitra tapakila** (rebuilt after every change; menu *Havaozina ny tatitra tapakila* also rebuilds it)
-  and the PDF from tapakila.html (products to prepare, totals, per member, every ticket).
-- The money received is **not** added to the finances automatically: the Mpitahiry vola enters the total as income
-  (Vola miditra) when the members hand it over.
+- **Sell** (every member – members' page → Hafa → Tapakila, or the 🎟 block on Fandraisana): scan the ticket or its stub,
+  or type its number; write the buyer, phone, quantities, delivery date, "aloa tara" if needed, and the amount paid.
+  The amount due, the rest and the status are computed. A ticket not given to anyone becomes the seller's when saved.
+- **Report**: tab **Tatitra tapakila** (rebuilt after every change; menu *Havaozina ny tatitra tapakila*) and the PDF
+  from tapakila.html (products to prepare, per delivery date, per member, every ticket). In the tab **Tapakila** the
+  columns **Vokatra 1–4** are the quantities of the products 1–4 (the header cells have a note with the names).
+- The money received is **not** added to the finances automatically: the Mpitahiry vola enters it as income.
+- **Another sale later**: menu **ZA SPaFi → Tapakila: atombohy fivarotana vaovao**. The current tabs are kept as
+  "Tapakila 2026-12-…" and "Tatitra tapakila 2026-12-…", new empty tabs are made. Then change the **Tapakila: …** rows
+  in Fikirana (title, text, products, prices, dates) and print the new tickets. Numbers can start again at 1; use a
+  different paper colour so old and new tickets are not mixed up.

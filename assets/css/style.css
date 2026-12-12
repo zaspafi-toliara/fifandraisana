@@ -1051,3 +1051,5 @@ html[data-theme="dark"] .tk-chips li { background: #252d3d; }
 .tk-table th, .tk-table td { padding: 6px 8px; border-bottom: 1px solid var(--line, #e5e0d5); text-align: left; }
 .tk-table th { background: var(--navy, #1b3a8a); color: #fff; font-weight: 600; }
 .tk-table th.num { text-align: right; }
+.tk-qgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.tk-qgrid label { font-size: .9rem; }
