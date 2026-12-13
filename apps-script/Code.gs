@@ -189,6 +189,9 @@ const SMS_TEMPLATES = [
   ["SMS: tapakila – fampahatsiahivana",
    "ZA SPaFi: Salama {anarana}! {lohateny}: mbola misy tapakila {isa} eny aminao tsy mbola lafo (N° {laharana}). Mivarotra azafady, ary ampidiro ao amin'ny app (Hafa > Tapakila) rehefa lafo. Misaotra!",
    "Fampaherezana ny mpivarotra tapakila (Birao / Fifandraisana, pejy Tapakila). {anarana} {isa} {laharana} {tsy_voaloa} {lohateny}"],
+  ["SMS: e-ticket ho an'ny mpividy",
+   "ZA SPaFi Toliara - {lohateny}\nTapakila No {laharana}\nMpividy: {mpividy}\nKaomandy: {kaomandy}\n{fanaterana}Vola: {vola}, voaloa: {voaloa}, ambiny: {ambiny}\nMpivarotra: {mpivarotra}\nMisaotra betsaka!",
+   "SMS alefan'ny mpivarotra amin'ny mpividy (bokotra SMS amin'ny tapakila). {lohateny} {laharana} {mpividy} {kaomandy} {fanaterana} {vola} {voaloa} {ambiny} {mpivarotra}"],
   ["SMS: fitaovana tsy naverina",
    "ZA SPaFi: Fampahatsiahivana. Mbola eo aminao: {fitaovana}. Mba averina amin'ny Vaomiera Fitaovana azafady. Misaotra!",
    "Ho an'ireo mbola mitazona fitaovan'ny fikambanana. {anarana} {fitaovana}"]
@@ -419,6 +422,7 @@ function doPost(e) {
       case "ticket_sell":     return json_(withMember_(body, ticketSell_));
       case "ticket_new":      return json_(withMember_(body, ticketNew_));
       case "ticket_delete":   return json_(withMember_(body, ticketDelete_));
+      case "ticket_sms":      return json_(withMember_(body, ticketSms_));
       case "tickets_remind":  return json_(withMember_(body, ticketsRemind_));
       case "tickets_report":  return json_(withMember_(body, ticketsReport_));
       case "logout":      logout_(body.token); return json_({ ok: true });
@@ -1641,6 +1645,28 @@ function ticketNew_(m) {
   const out = ticketOut_(t); out.code = "held";
   safeTicketTasks_([out.member_id]);
   return { ok: true, ticket: out, cfg: ticketCfg_() };
+}
+
+/* Members' page: the e-ticket sent to the buyer by SMS through the association's SMS gateway.
+   By the seller, the member who entered the sale, or the Birao / Mpitahiry vola. */
+function ticketSms_(m, b) {
+  const n = ticketNo_(b.n);
+  if (!n) return { ok: false, error: "bad_ticket" };
+  const t = ticketRows_().find(x => x.n === n);
+  if (!t || !t.buyer) return { ok: false, error: "not_found" };
+  const id = String(m["ID"]).trim(), me = String(m["Anarana feno"]);
+  if (t.member_id !== id && String(t.entered_by || "").indexOf(me) !== 0 && !rights_(m).tickets) return { ok: false, error: "forbidden" };
+  if (!phoneIntl_(t.phone)) return { ok: false, error: "no_phone" };
+  const cfg = ticketCfg_();
+  const ar = v => String(Math.round(v || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " Ar";
+  const order = cfg.products.map((p, i) => { const q = t.q[i]; if (!p || !q) return ""; return (p.unit && p.unit !== "isa" ? String(q).replace(".", ",") + " " + p.unit + " " : q + " x ") + p.name; }).filter(Boolean).join(", ");
+  const text = tpl_("SMS: e-ticket ho an'ny mpividy", {
+    lohateny: cfg.title, laharana: t.n, mpividy: t.buyer, kaomandy: order + (t.late && cfg.late_label ? " (aloa " + cfg.late_label + ")" : ""),
+    fanaterana: t.delivery ? "Fanaterana: " + t.delivery.split("-").reverse().join("/") + "\n" : "",
+    vola: ar(t.due), voaloa: ar(t.paid), ambiny: ar(Math.max(0, t.due - t.paid)), mpivarotra: t.member_name });
+  const res = smsSend_([t.phone], text);
+  sheet_("log").appendRow([new Date(), me, "ticket_sms", t.n + " → " + t.phone + (res.ok ? " ok" : " " + res.error), "tks|" + Utilities.getUuid()]);
+  return res.ok ? { ok: true, phone: t.phone } : { ok: false, error: "sms_failed", detail: res.error };
 }
 
 /* Members' page: remove an empty e-ticket made by mistake (no buyer, nothing sold).

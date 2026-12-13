@@ -99,6 +99,7 @@
         return (b.identifier.trim().toUpperCase() === "ZA-001" && b.pin === "1234") ? { ok: true, token: "demo" } : { ok: false, error: "bad_credentials" };
       case "me": return b.token === "demo" ? JSON.parse(JSON.stringify(demoData)) : { ok: false, error: "session_expired" };
       case "tickets_mine": case "ticket_get": case "ticket_sell": case "ticket_new": case "ticket_delete": return demoTickets(b);
+      case "ticket_sms": return { ok: true, phone: "034 12 345 67" };
       case "tickets_remind": return b.preview ? { ok: true, count: 2, phones: 2, names: ["Rakoto Jean (5)", "Rasoa Mialy (3)"], text: "ZA SPaFi: Salama Rakoto Jean! Opération fety faran'ny taona: mbola misy tapakila 5 eny aminao tsy mbola lafo (N° 0001, 0002, 0003, 0004, 0005). Mivarotra azafady, ary ampidiro ao amin'ny app (Hafa > Tapakila) rehefa lafo. Misaotra!" } : { ok: true, count: 2, sent: 2, pushed: 1 };
       case "finance_all": return { ok: true, finance: Object.assign({}, demoData.finance, { recent: demoData.finance_all }) };
       case "task_done": {
@@ -261,7 +262,7 @@
       case "attall": if (m.is_office) return `${back}<section class="m-sec">${attendanceAllHTML()}</section>`; break;
     }
     tab = "home";
-    return `${heroHTML()}${birthdayHTML()}${homeInboxHTML()}${tilesHTML()}${homeTicketsHTML()}${homeGoalsHTML()}${homeTasksHTML()}`;
+    return `${appUpdateHTML()}${heroHTML()}${birthdayHTML()}${homeInboxHTML()}${tilesHTML()}${homeTicketsHTML()}${homeGoalsHTML()}${homeTasksHTML()}`;
   }
 
   /* ---------- tickets of the sale operation (Tapakila) ----------
@@ -269,7 +270,7 @@
      the buyer, the products and the amount paid. Saved online (tab "Tapakila"). */
   let tk = null;               // { cfg, tickets, can_manage } from the server
   let tkLoading = false, tkForm = null, tkMsg = "", tkErr = "", tkBusy = false, tkLast = null;
-  let tkRem = null, tkRemMsg = "", tkNotice = "", tkDelAsk = false;          // reminder to the sellers: preview, then result
+  let tkRem = null, tkRemMsg = "", tkNotice = "", tkDelAsk = false, tkInfo = "";          // reminder to the sellers: preview, then result
   const TK_ST = { held: "tk.st_held", unpaid: "tk.st_unpaid", part: "tk.st_part", paid: "tk.st_paid", free: "tk.st_free" };
   const tkNo = v => { const m = String(v || "").trim().toUpperCase().replace(/^ZAT-?/, "").match(/^0*(\d{1,5})$/); return m && +m[1] ? ("000" + +m[1]).slice(-Math.max(4, String(+m[1]).length)) : ""; };
   /* amount of a ticket: quantity × price of each product (late price when "aloa tara" and the product has one) */
@@ -322,8 +323,8 @@
     const txt = encodeURIComponent(tkText(x));
     const d = String(x.phone || "").replace(/\D/g, "");
     return `<div class="tk-share"><span class="small">${t("tk.share")}</span>
-      <button class="btn btn--small tk-wa" type="button" data-tk-wa="${esc(x.n)}">🟢 WhatsApp (e-ticket)</button>
-      <a class="btn btn--outline btn--small" href="sms:${esc(d)}?body=${txt}">✉ SMS</a>
+      <button class="btn btn--small tk-wa" type="button" data-tk-wa="${esc(x.n)}">🟢 WhatsApp (e-ticket PDF)</button>
+      <button class="btn btn--outline btn--small" type="button" data-tk-sms="${esc(x.n)}" ${d.length >= 9 ? "" : "disabled"} title="${t("tk.sms_hint")}">✉ SMS</button>
       <button class="btn btn--outline btn--small" type="button" data-tk-img="${esc(x.n)}">🖼 ${t("tk.share_img")}</button></div>`;
   }
   /* The e-ticket: a picture that looks like the printed ticket (logos, header, title, number, QR, order) */
@@ -348,20 +349,47 @@
   async function shareWhatsApp(n) {
     const x = tkFind(n); if (!x) return;
     const c = await tkImage(x);
-    if (window.ZAApp && typeof window.ZAApp.shareImage === "function") {
-      window.ZAApp.shareImage(c.toDataURL("image/png").split(",")[1], tkText(x), "whatsapp"); return;
+    const A = window.ZAApp;
+    // new app: the e-ticket as a PDF straight to WhatsApp
+    if (A && typeof A.shareFile === "function") {
+      const pdf = await tkPdf(c, x);
+      if (pdf) { A.shareFile(pdf.b64, "application/pdf", "e-ticket-" + x.n + ".pdf", tkText(x), "whatsapp"); return; }
     }
+    if (A && typeof A.shareImage === "function") { A.shareImage(c.toDataURL("image/png").split(",")[1], tkText(x), "whatsapp"); return; }
+    // browser: the phone's share menu with the PDF (or the picture)
+    const pdf = await tkPdf(c, x);
+    if (pdf && await tkShareBlob(pdf.blob, "e-ticket-" + x.n + ".pdf", "application/pdf", x)) return;
     if (await tkShareFile(c, x)) return;
-    // no picture sharing here (old app / computer): the message with a link to the e-ticket picture
+    // nothing can share a file here (old app / computer): message with a link to the e-ticket
     if (IN_APP) { tkNotice = Z().t("tk.need_new_app"); render(); }
     const d = String(x.phone || "").replace(/\D/g, ""), intl = /^0\d{9}$/.test(d) ? "261" + d.slice(1) : /^261\d{9}$/.test(d) ? d : "";
     window.open("https://wa.me/" + intl + "?text=" + encodeURIComponent(tkText(x) + "\nE-ticket: " + tkLink(x)), "_blank");
   }
-  async function tkShareFile(c, x) {
-    const blob = await new Promise(res => c.toBlob(res, "image/png"));
-    const file = window.File ? new File([blob], "e-ticket-" + x.n + ".png", { type: "image/png" }) : null;
+  /* PDF of the e-ticket picture (one page the size of the ticket); jsPDF is loaded the first time */
+  let jspdfP = null;
+  function loadJsPdf() {
+    if (window.jspdf) return Promise.resolve(true);
+    if (!jspdfP) jspdfP = new Promise(res => { const sc = document.createElement("script"); sc.src = "assets/vendor/jspdf.umd.min.js"; sc.onload = () => res(!!window.jspdf); sc.onerror = () => { jspdfP = null; res(false); }; document.head.appendChild(sc); });
+    return jspdfP;
+  }
+  async function tkPdf(c, x) {
+    if (!(await loadJsPdf())) return null;
+    const wmm = 202, hmm = wmm * c.height / c.width;
+    const doc = new window.jspdf.jsPDF({ unit: "mm", format: [wmm, hmm], orientation: "landscape", compress: true });
+    doc.setProperties({ title: "E-ticket N° " + x.n + " – ZA SPaFi Toliara" });
+    doc.addImage(c.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, wmm, hmm);
+    const blob = doc.output("blob");
+    const b64 = doc.output("datauristring").split(",")[1];
+    return { blob, b64 };
+  }
+  async function tkShareBlob(blob, name, type, x) {
+    const file = window.File ? new File([blob], name, { type }) : null;
     try { if (file && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: tkText(x) }); return true; } } catch (e) { return true; /* cancelled */ }
     return false;
+  }
+  async function tkShareFile(c, x) {
+    const blob = await new Promise(res => c.toBlob(res, "image/png"));
+    return tkShareBlob(blob, "e-ticket-" + x.n + ".png", "image/png", x);
   }
   /* "Sary": share the picture with any app, or save it */
   async function shareImage(n) {
@@ -371,6 +399,21 @@
     if (await tkShareFile(c, x)) return;
     const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = "e-ticket-" + n + ".png"; document.body.appendChild(a); a.click(); a.remove();
   }
+  /* SMS to the buyer, sent by the association's SMS gateway (not from the member's phone) */
+  async function smsTicket(n) {
+    const { t } = Z();
+    const x = tkFind(n); if (!x) return;
+    if (!confirm(t("tk.sms_confirm", { phone: x.phone || "" }))) return;
+    tkBusy = true; render();
+    try {
+      const r = await api("ticket_sms", { n });
+      if (r.ok) { tkNotice = ""; tkInfo = t("tk.sms_sent", { phone: r.phone || x.phone }); }
+      else if (r.error === "session_expired") { tkBusy = false; return logout("m.session_expired"); }
+      else tkErr = t({ no_phone: "tk.sms_no_phone", forbidden: "err.forbidden" }[r.error] || "tk.sms_failed");
+    } catch (e) { tkErr = t("tk.offline"); }
+    tkBusy = false; render();
+  }
+
   /* an empty e-ticket made by mistake: removed from the Sheet */
   async function delETicket(step) {
     const { t } = Z();
@@ -406,6 +449,14 @@
     } catch (e) { tkErr = "tk.offline"; }
     tkLoading = false; render();
   }
+  /* the Android app is older than the website needs (camera, e-ticket): propose the new APK */
+  function appUpdateHTML() {
+    const { t, esc } = Z();
+    const A = window.ZAApp, url = (window.SITE_CONFIG || {}).ANDROID_APK;
+    if (!IN_APP || !A || !url || typeof A.shareFile === "function") return "";
+    return `<a class="card app-update" href="${esc(url)}"><span class="app-update__ico">⬆</span><span><strong>${t("m.app_update")}</strong>
+      <span class="small">${t("m.app_update_hint")}</span></span></a>`;
+  }
   function homeTicketsHTML() {
     const { t } = Z();
     const x = data.tickets;
@@ -422,6 +473,7 @@
     const due = sold.reduce((s, x) => s + x.due, 0), paid = sold.reduce((s, x) => s + x.paid, 0);
     return `
       ${tkNotice ? `<div class="alert alert--err">${esc(tkNotice)}</div>` : ""}
+      ${tkInfo ? `<div class="alert alert--ok">✓ ${esc(tkInfo)}</div>` : ""}
       ${tkMsg ? `<div class="alert alert--ok">${esc(tkMsg)}${tkLast && tkLast.buyer ? tkShareHTML(tkLast) : ""}</div>` : ""}
       <div class="tk-sum">
         <div><strong>${L.length}</strong><span>${t("tk.taken")}</span></div>
@@ -454,6 +506,7 @@
         <h3>🎟 N° ${esc(x.n)}</h3>
         ${x.claim ? `<p class="alert alert--ok">${t("tk.claim")}</p>` : ""}
         ${tkNotice ? `<div class="alert alert--err">${esc(tkNotice)}</div>` : ""}
+        ${tkInfo ? `<div class="alert alert--ok">✓ ${esc(tkInfo)}</div>` : ""}
         ${x.note === "e-ticket" && !x.buyer ? `<p class="alert alert--ok">${t("tk.e_new", { n: esc(x.n) })}</p>` : ""}
         ${x.buyer && x.code !== "held" ? `<div class="tk-share-box">${tkShareHTML(x)}</div>` : ""}
         ${!x.locked && x.member_name && x.member_id && x.member_id !== data.member.id ? `<p class="alert alert--info tk-other">${t("tk.for_other", { name: esc(x.member_name) })}</p>` : ""}
@@ -1576,9 +1629,10 @@
     on("[data-tk-del]", "click", e => delETicket(e.currentTarget.dataset.tkDel));
     on("[data-tk-rem]", "click", e => tkRemind(e.currentTarget.dataset.tkRem));
     on("[data-tk-img]", "click", e => shareImage(e.currentTarget.dataset.tkImg));
+    on("[data-tk-sms]", "click", e => smsTicket(e.currentTarget.dataset.tkSms));
     on("[data-tk-wa]", "click", e => shareWhatsApp(e.currentTarget.dataset.tkWa));
-    on("[data-tk]", "click", e => { tkLast = null; openTicket(e.currentTarget.dataset.tk); });
-    on("[data-tk-cancel]", "click", () => { tkForm = null; tkErr = ""; tkDelAsk = false; tkNotice = ""; render(); });
+    on("[data-tk]", "click", e => { tkLast = null; tkInfo = ""; openTicket(e.currentTarget.dataset.tk); });
+    on("[data-tk-cancel]", "click", () => { tkForm = null; tkErr = ""; tkDelAsk = false; tkNotice = ""; tkInfo = ""; render(); });
     const tkn = root.querySelector("#tk-num");
     if (tkn) tkn.addEventListener("submit", e => { e.preventDefault(); openTicket(tkn.elements.n.value); });
     const tkf = root.querySelector("#tk-form");

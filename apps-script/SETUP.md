@@ -411,3 +411,9 @@ Welcome SMS for new members now reads: "Tongasoa atao amin'ny fikambanana ZA SPa
   link; nothing is stored on a server). With the new APK the picture itself is sent.
 - **Delete an empty e-ticket** made by mistake: open it (Hafa > Tapakila) → **🗑 Fafao ity e-ticket foana ity**. Only e-tickets
   with no buyer and nothing paid; by the member who has it or the Birao / Mpitahiry vola. The row is removed from Tapakila.
+- **E-ticket to the buyer**: **WhatsApp (e-ticket PDF)** sends a one-page PDF of the e-ticket picture (new Android app:
+  straight to WhatsApp; phone browser: share menu; old app / computer: a link). **SMS** is now sent by the association's
+  SMS gateway (not from the member's phone), to the buyer's number on the ticket; text in Fikirana
+  **SMS: e-ticket ho an'ny mpividy**. Allowed for the seller, the member who entered the sale, the Birao / Mpitahiry vola.
+- **App update notice**: inside an Android app older than this version, the members' home page shows
+  "Misy dikan'ny app vaovao" with the download link (needed for the camera on the profile photo and the e-ticket PDF).

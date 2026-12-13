@@ -1072,3 +1072,6 @@ html[data-theme="dark"] .tk-chips li { background: #252d3d; }
 .tk-del-e { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tk-danger { background: #c0392b; color: #fff; border: 0; }
 .tk-danger-link { color: #c0392b; }
+.app-update { display: flex; align-items: center; gap: 12px; margin-top: 14px; background: #fff4d6; border: 2px solid #e0b43c; color: inherit; text-decoration: none; }
+.app-update > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.app-update__ico { font-size: 1.6rem; width: 44px; height: 44px; border-radius: 50%; background: #e0b43c; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; }
