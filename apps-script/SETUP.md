@@ -355,9 +355,9 @@ Welcome SMS for new members now reads: "Tongasoa atao amin'ny fikambanana ZA SPa
 - Paste the new `Code.gs` → **New version**, run **setup** once: it creates the tab **Tapakila** and adds the
   **Tapakila: …** rows to **Fikirana**. Everything printed on the ticket and used by the app comes from these rows:
   - **Tapakila: lohateny** – title; **Tapakila: hafatra** – the text.
-  - **Tapakila: vokatra 1 … 4** – one product per row: `Anarana | ohatra | vidiny | vidiny aloa tara`,
+  - **Tapakila: vokatra 1 … 6** – one product per row: `Anarana | ohatra | vidiny | vidiny aloa tara`,
     e.g. `Hena kisoa | kg | 17000 | 20000`, `Cake kely | isa | 5000`. With `kg` (or l, m) half quantities are allowed.
-    The 4th part (late price) is optional. Leave a row empty to use fewer products (1 to 4).
+    The 4th part (late price) is optional. Leave a row empty to use fewer products (1 to 6).
     Two products starting with the same word (Cake kely / Cake lehibe) share one box on the ticket.
   - **Tapakila: fotoana aloa tara** – when the late price applies (e.g. Janoary 2027).
   - **Tapakila: daty fanaterana** – delivery dates, e.g. `2026-12-24, 2026-12-31` (up to 3; empty = none).
@@ -373,7 +373,7 @@ Welcome SMS for new members now reads: "Tongasoa atao amin'ny fikambanana ZA SPa
   The amount due, the rest and the status are computed. A ticket not given to anyone becomes the seller's when saved.
 - **Report**: tab **Tatitra tapakila** (rebuilt after every change; menu *Havaozina ny tatitra tapakila*) and the PDF
   from tapakila.html (products to prepare, per delivery date, per member, every ticket). In the tab **Tapakila** the
-  columns **Vokatra 1–4** are the quantities of the products 1–4 (the header cells have a note with the names).
+  columns **Vokatra 1–6** are the quantities of the products 1–6 (Vokatra 5 and 6 are at the end of the tab) (the header cells have a note with the names).
 - The money received is **not** added to the finances automatically: the Mpitahiry vola enters it as income.
 - **Another sale later**: menu **ZA SPaFi → Tapakila: atombohy fivarotana vaovao**. The current tabs are kept as
   "Tapakila 2026-12-…" and "Tatitra tapakila 2026-12-…", new empty tabs are made. Then change the **Tapakila: …** rows
@@ -417,3 +417,10 @@ Welcome SMS for new members now reads: "Tongasoa atao amin'ny fikambanana ZA SPa
   **SMS: e-ticket ho an'ny mpividy**. Allowed for the seller, the member who entered the sale, the Birao / Mpitahiry vola.
 - **App update notice**: inside an Android app older than this version, the members' home page shows
   "Misy dikan'ny app vaovao" with the download link (needed for the camera on the profile photo and the e-ticket PDF).
+- **After editing the Tapakila tab by hand** (deleting test rows…): menu **ZA SPaFi → Havaozina ny tatitra tapakila**
+  rebuilds the report **and** the members' ticket tasks (removes "Tapakila…" tasks of members with no unsold ticket).
+  Opening tapakila.html does the same.
+- **Automatic update on manual changes:** after **Deploy → New version**, run **ZA SPaFi → Hamorona ny takelaka (setup)**
+  once. It installs two triggers (ticketsOnEdit, ticketsOnChange). From then on, any edit, paste, row insertion or
+  deletion in **Tapakila** (or in **Tatitra tapakila**) rebuilds the report and resyncs the TAP- tasks within a few seconds.
+  "Tatitra tapakila" is generated from "Tapakila": change the data in **Tapakila**; a typed change in the report is replaced.

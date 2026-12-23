@@ -75,7 +75,8 @@
   function demoTickets(b) {
     const cfg = { title: "Opération fety faran'ny taona", text: "Ho fankalazana izao fetin'ny faran'ny taona izao, ny ZA SPaFi Toliara dia manolotra anao ireto tolotra 3 ireto: Opération Gateau, Cake ary Hena kisoa, izay azonao andraisana anjara tsirairay na miaraka ihany koa. Izany no atao mba ho fanampiana ny hoenti-manana amin'ny fanatanterahanay ny asa fitoriana ny filazantsara.", late_label: "Janoary 2027", deliveries: ["2026-12-24", "2026-12-31"],
                   products: [{ name: "Hena kisoa", unit: "kg", price: 17000, late: 20000, decimal: true }, { name: "Cake kely", unit: "isa", price: 5000, late: 0 },
-                             { name: "Cake lehibe", unit: "isa", price: 10000, late: 0 }, { name: "Gateau crème", unit: "isa", price: 25000, late: 0 }] };
+                             { name: "Cake lehibe", unit: "isa", price: 10000, late: 0 }, { name: "Gateau crème", unit: "isa", price: 25000, late: 0 },
+               { name: "Kôtleta", unit: "kg", price: 20000, late: 0, decimal: true }, { name: "Jambon", unit: "kg", price: 20000, late: 0, decimal: true }] };
     if (!demoTk) demoTk = ["0001", "0002", "0003", "0004", "0005"].map(n => ({ n, member_id: "ZA-001", member_name: "Rakoto Jean", buyer: "", phone: "", q: [0, 0, 0, 0], due: 0, paid: 0, code: "held", status: "Eny amin'ny mpikambana", note: "" }));
     const no = v => { const m = String(v || "").toUpperCase().replace(/^ZAT-?/, "").match(/^0*(\d{1,5})$/); return m && +m[1] ? ("000" + +m[1]).slice(-4) : ""; };
     if (b.action === "tickets_mine") return { ok: true, cfg, tickets: JSON.parse(JSON.stringify(demoTk)), can_manage: true };
@@ -560,7 +561,7 @@
   async function saveTicket(f) {
     const { t } = Z();
     const v = k => f.elements[k].value.trim();
-    const x = { n: tkForm.n, buyer: v("buyer").replace(/\s+/g, " "), phone: v("phone"), q: [0, 1, 2, 3].map(i => (f.elements["q" + i] ? f.elements["q" + i].value.trim() : "")), paid: v("paid"), note: v("note"),
+    const x = { n: tkForm.n, buyer: v("buyer").replace(/\s+/g, " "), phone: v("phone"), q: [0, 1, 2, 3, 4, 5].map(i => (f.elements["q" + i] ? f.elements["q" + i].value.trim() : "")), paid: v("paid"), note: v("note"),
                 delivery: (f.querySelector("input[name=delivery]:checked") || {}).value || "", late: !!(f.elements.late && f.elements.late.checked) };
     Object.assign(tkForm, x);
     const due = tkDue(x, tk.cfg);
@@ -1637,9 +1638,9 @@
     if (tkn) tkn.addEventListener("submit", e => { e.preventDefault(); openTicket(tkn.elements.n.value); });
     const tkf = root.querySelector("#tk-form");
     if (tkf) {
-      const cur = () => tkDue({ q: [0, 1, 2, 3].map(i => (tkf.elements["q" + i] ? tkf.elements["q" + i].value : 0)), late: !!(tkf.elements.late && tkf.elements.late.checked) }, tk.cfg);
+      const cur = () => tkDue({ q: [0, 1, 2, 3, 4, 5].map(i => (tkf.elements["q" + i] ? tkf.elements["q" + i].value : 0)), late: !!(tkf.elements.late && tkf.elements.late.checked) }, tk.cfg);
       const upd = () => { const el = root.querySelector("#tk-total"); if (el) el.textContent = Z().money(cur()); };
-      [0, 1, 2, 3].forEach(i => { if (tkf.elements["q" + i]) tkf.elements["q" + i].addEventListener("input", upd); });
+      [0, 1, 2, 3, 4, 5].forEach(i => { if (tkf.elements["q" + i]) tkf.elements["q" + i].addEventListener("input", upd); });
       if (tkf.elements.late) tkf.elements.late.addEventListener("change", upd);
       tkf.querySelector("[data-tk-full]").addEventListener("click", () => { tkf.elements.paid.value = cur() || ""; });
       tkf.addEventListener("submit", e => { e.preventDefault(); if (!tkForm.locked) saveTicket(tkf); });

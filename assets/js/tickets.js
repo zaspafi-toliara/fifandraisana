@@ -23,7 +23,8 @@
     title: "Opération fety faran'ny taona",
     text: "Ho fankalazana izao fetin'ny faran'ny taona izao, ny ZA SPaFi Toliara dia manolotra anao ireto tolotra 3 ireto: Opération Gateau, Cake ary Hena kisoa, izay azonao andraisana anjara tsirairay na miaraka ihany koa. Izany no atao mba ho fanampiana ny hoenti-manana amin'ny fanatanterahanay ny asa fitoriana ny filazantsara.",
     products: [{ name: "Hena kisoa", unit: "kg", price: 17000, late: 20000, decimal: true }, { name: "Cake kely", unit: "isa", price: 5000, late: 0 },
-               { name: "Cake lehibe", unit: "isa", price: 10000, late: 0 }, { name: "Gateau crème", unit: "isa", price: 25000, late: 0 }],
+               { name: "Cake lehibe", unit: "isa", price: 10000, late: 0 }, { name: "Gateau crème", unit: "isa", price: 25000, late: 0 },
+               { name: "Kôtleta", unit: "kg", price: 20000, late: 0, decimal: true }, { name: "Jambon", unit: "kg", price: 20000, late: 0, decimal: true }],
     late_label: "Janoary 2027",
     deliveries: ["2026-12-24", "2026-12-31"]
   };

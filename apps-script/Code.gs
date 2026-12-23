@@ -108,8 +108,8 @@ const S = {
     name: "Tapakila",
     headers: ["Laharana", "ID mpikambana", "Mpivarotra", "Daty nomena", "Mpividy", "Finday mpividy",
               "Vokatra 1", "Vokatra 2", "Vokatra 3", "Vokatra 4",
-              "Vola tokony haloa", "Vola voaloa", "Ambiny", "Sata", "Daty namidy", "Fanamarihana", "Nohavaozina", "Daty fanaterana", "Aloa tara", "Nampiditra"],
-    widths:  [80, 110, 180, 100, 180, 120, 100, 80, 80, 90, 120, 110, 100, 170, 100, 220, 140, 120, 110, 180]
+              "Vola tokony haloa", "Vola voaloa", "Ambiny", "Sata", "Daty namidy", "Fanamarihana", "Nohavaozina", "Daty fanaterana", "Aloa tara", "Nampiditra", "Vokatra 5", "Vokatra 6"],
+    widths:  [80, 110, 180, 100, 180, 120, 100, 80, 80, 90, 120, 110, 100, 170, 100, 220, 140, 120, 110, 180, 90, 90]
   }
 };
 
@@ -157,12 +157,15 @@ const TICKET_SETTINGS = [
   ["Tapakila: vokatra 2", "Cake kely | isa | 5000", "Vokatra faharoa (jereo ny vokatra 1)"],
   ["Tapakila: vokatra 3", "Cake lehibe | isa | 10000", "Vokatra fahatelo"],
   ["Tapakila: vokatra 4", "Gateau crème | isa | 25000", "Vokatra fahefatra"],
+  ["Tapakila: vokatra 5", "Kôtleta | kg | 20000", "Vokatra fahadimy (avelao ho foana raha tsy ilaina)"],
+  ["Tapakila: vokatra 6", "Jambon | kg | 20000", "Vokatra fahenina (avelao ho foana raha tsy ilaina)"],
   ["Tapakila: fotoana aloa tara", "Janoary 2027", "Fotoana handoavana tara (ho an'ny vokatra manana vidiny aloa tara)"],
   ["Tapakila: daty fanaterana", "2026-12-24, 2026-12-31", "Daty azo isafidianana hanaterana (taona-volana-andro, sarahana amin'ny faingo). Avelao ho foana raha tsy misy"],
   ["Tapakila: laharana e-ticket", 9001, "Laharana voalohany ho an'ny e-ticket (varotra an-telefaonina, tsy misy taratasy). Aza atonta ireo laharana ireo"]
 ];
 const TICKET_STATUS = { held: "Eny amin'ny mpikambana", unpaid: "Lafo – tsy voaloa", part: "Lafo – voaloa ampahany", paid: "Lafo – voaloa", back: "Naverina" };
 const TICKET_REPORT_SHEET = "Tatitra tapakila";
+const TICKET_SLOTS = [1, 2, 3, 4, 5, 6];   // "Tapakila: vokatra 1…6" in Fikirana = columns "Vokatra 1…6"
 
 /* SMS / notification texts that can be changed in the Fikirana tab (column Sanda).
    Words in {braces} are replaced by the real values. An empty cell = the default text below.
@@ -336,6 +339,7 @@ function setup() {
   if (def && ss.getSheets().length > 1 && def.getLastRow() === 0) ss.deleteSheet(def);
 
   try { rebuildReports_(); } catch (e) { console.error("reports", e); }
+  try { installTicketTriggers_(); } catch (e) { console.error("ticket triggers", e); }
   SpreadsheetApp.getActive().toast("Vita ny fanomanana ny takelaka.", "ZA SPaFi", 5);
 }
 
@@ -1469,7 +1473,7 @@ function smsSendAccounts() {
 function ticketCfg_() {
   const map = settingsMap_();
   const g = (name) => { const v = map[name]; if (v !== undefined) return v; const d = TICKET_SETTINGS.find(x => x[0] === name); return d ? d[1] : ""; };
-  const products = [1, 2, 3, 4].map(i => {
+  const products = TICKET_SLOTS.map(i => {
     const parts = String(g("Tapakila: vokatra " + i) || "").split("|").map(x => x.trim());
     if (!parts[0]) return null;
     const unit = parts[1] || "isa";
@@ -1479,7 +1483,7 @@ function ticketCfg_() {
   return {
     title: String(g("Tapakila: lohateny")),
     text: String(g("Tapakila: hafatra")),
-    products: products,                       // 4 slots, null = not used (keeps the columns Vokatra 1–4 stable)
+    products: products,                       // 6 slots, null = not used (keeps the columns Vokatra 1–6 stable)
     late_label: String(g("Tapakila: fotoana aloa tara") || ""),
     deliveries: dv instanceof Date ? [iso_(dv)] : String(dv || "").split(/[,;\n]+/).map(x => x.trim()).map(x => {
       let m = x.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); if (m) return m[1] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[3]).slice(-2);
@@ -1530,7 +1534,7 @@ function ticketHeaderNotes_(sh) {
   try {
     const cfg = ticketCfg_();
     const h = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
-    [1, 2, 3, 4].forEach(i => { const c = h.indexOf("Vokatra " + i); const p = cfg.products[i - 1];
+    TICKET_SLOTS.forEach(i => { const c = h.indexOf("Vokatra " + i); const p = cfg.products[i - 1];
       if (c >= 0) sh.getRange(1, c + 1).setNote(p ? p.name + " (" + p.unit + ", " + p.price + " Ar" + (p.late ? ", aloa tara " + p.late + " Ar" : "") + ")" : "tsy ampiasaina"); });
   } catch (e) { /* notes are only a help */ }
 }
@@ -1539,7 +1543,7 @@ function ticketRows_() {
   const sh = ticketsSheet_();
   const data = sh.getDataRange().getValues(); const h = data[0].map(String);
   const c = k => h.indexOf(k);
-  const qc = [1, 2, 3, 4].map(i => c("Vokatra " + i));
+  const qc = TICKET_SLOTS.map(i => c("Vokatra " + i));
   const out = [];
   for (let i = 1; i < data.length; i++) {
     const r = data[i];
@@ -1564,16 +1568,16 @@ function ticketOut_(t) { const o = Object.assign({}, t); delete o.row; return o;
 function ticketWrite_(t) {
   const sh = ticketsSheet_();
   const h = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
-  const q = t.q || [0, 0, 0, 0];
+  const q = t.q || [];
   const val = {
     "Laharana": "'" + t.n, "ID mpikambana": t.member_id, "Mpivarotra": t.member_name, "Daty nomena": t.given ? dateFrom_(t.given) : "",
     "Mpividy": safe_(t.buyer, 120), "Finday mpividy": t.phone ? "'" + String(t.phone).slice(0, 30) : "",
-    "Vokatra 1": q[0] || "", "Vokatra 2": q[1] || "", "Vokatra 3": q[2] || "", "Vokatra 4": q[3] || "",
     "Vola tokony haloa": t.due || 0, "Vola voaloa": t.paid || 0, "Ambiny": Math.max(0, (t.due || 0) - (t.paid || 0)),
     "Sata": t.status, "Daty namidy": t.sold ? dateFrom_(t.sold) : "", "Fanamarihana": safe_(t.note, 300), "Nohavaozina": new Date(),
     "Daty fanaterana": t.delivery ? dateFrom_(t.delivery) : "", "Aloa tara": t.late ? "Eny" : "",
     "Nampiditra": safe_(t.entered_by || "", 120)
   };
+  TICKET_SLOTS.forEach(i => { val["Vokatra " + i] = q[i - 1] || ""; });
   const row = h.map(k => (k in val ? val[k] : ""));
   if (t.row) sh.getRange(t.row, 1, 1, row.length).setValues([row]);
   else { sh.appendRow(row); t.row = sh.getLastRow(); }
@@ -1767,18 +1771,69 @@ function ticketSummary_(all) {
 }
 function ticketsReport_(m) {
   if (!rights_(m).tickets) return { ok: false, error: "forbidden" };
+  try { ticketTasksSyncAll_(); } catch (e) { console.error("ticket tasks", e); }
   const all = ticketRows_().sort((a, b) => a.n < b.n ? -1 : 1);
   return { ok: true, cfg: ticketCfg_(), summary: ticketSummary_(all), tickets: all.map(ticketOut_), date: Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd HH:mm") };
 }
 function safeTicketReport_() { try { rebuildTicketReport_(); } catch (e) { console.error("ticket report", e); } }
-function rebuildTicketReport() { rebuildTicketReport_(); SpreadsheetApp.getActive().toast("Voavao ny tatitra tapakila.", "ZA SPaFi", 5); }
+function rebuildTicketReport() {
+  rebuildTicketReport_();
+  ticketTasksSyncAll_();
+  SpreadsheetApp.getActive().toast("Voavao ny tatitra tapakila sy ny asa (Tapakila).", "ZA SPaFi", 5);
+}
+/* Manual changes in the Sheet: any edit, paste, row insertion or deletion in "Tapakila"
+   (or in "Tatitra tapakila") rebuilds the report and resyncs the TAP- tasks.
+   Installable triggers (created by setup) because the task sync may send notifications. */
+function installTicketTriggers_() {
+  const ss = SpreadsheetApp.getActive();
+  ScriptApp.getProjectTriggers()
+    .filter(t => ["ticketsOnEdit", "ticketsOnChange"].indexOf(t.getHandlerFunction()) >= 0)
+    .forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger("ticketsOnEdit").forSpreadsheet(ss).onEdit().create();
+  ScriptApp.newTrigger("ticketsOnChange").forSpreadsheet(ss).onChange().create();
+}
+function ticketsOnEdit(e) {
+  const sh = e && e.range && e.range.getSheet();
+  if (!sh) return;
+  const n = sh.getName();
+  if (n !== S.tickets.name && n !== TICKET_REPORT_SHEET) return;
+  ticketsAutoSync_();
+}
+function ticketsOnChange(e) {
+  // plain cell edits are handled by ticketsOnEdit; this catches row/column insertions and deletions
+  if (!e || ["INSERT_ROW", "REMOVE_ROW", "INSERT_COLUMN", "REMOVE_COLUMN", "OTHER"].indexOf(e.changeType) < 0) return;
+  const ss = SpreadsheetApp.getActive();
+  const act = ss.getActiveSheet ? ss.getActiveSheet() : null;
+  const n = act ? act.getName() : "";
+  if (n && n !== S.tickets.name && n !== TICKET_REPORT_SHEET) return;
+  ticketsAutoSync_();
+}
+function ticketsAutoSync_() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return;
+  try {
+    rebuildTicketReport_();
+    ticketTasksSyncAll_();
+  } catch (err) {
+    console.error("ticketsAutoSync", err);
+  } finally { lock.releaseLock(); }
+}
+
+/* every "TAP-…" task checked again against the Tapakila tab (after rows were changed or deleted by hand) */
+function ticketTasksSyncAll_() {
+  const tasks = sheet_("tasks").getDataRange().getValues();
+  const cId = tasks[0].map(String).indexOf("ID");
+  const ids = tasks.slice(1).map(r => String(r[cId])).filter(x => /^TAP-ZA-\d+$/.test(x)).map(x => x.slice(4));
+  ticketRows_().forEach(t => { if (t.member_id) ids.push(t.member_id); });
+  ticketTasksSync_(ids);
+}
 function rebuildTicketReport_() {
   const ss = SpreadsheetApp.getActive();
   const s = ticketSummary_(ticketRows_()), cfg = ticketCfg_();
   let sh = ss.getSheetByName(TICKET_REPORT_SHEET);
   if (!sh) sh = ss.insertSheet(TICKET_REPORT_SHEET);
   sh.clear();
-  const W = 7, pad = a => a.concat(Array(W).fill("")).slice(0, W);
+  const W = Math.max(7, s.products.length + 3), pad = a => a.concat(Array(W).fill("")).slice(0, W);
   const rows = [pad([cfg.title + " – tatitra"]), pad(["Novaozina: " + Utilities.formatDate(new Date(), TZ, "dd/MM/yyyy HH:mm")]), pad([]),
                 pad(["Vokatra", "Isa", "Vidiny", "Vola", "Anisan'izany aloa tara"])];
   const head = [4];
@@ -1790,7 +1845,7 @@ function rebuildTicketReport_() {
   rows.push(pad(["Vola tokony haloa", s.due, "Vola voaloa", s.paid, "Ambiny", s.due - s.paid]));
   rows.push(pad([]));
   rows.push(pad(["ID", "Mpivarotra", "Tapakila noraisina", "Lafo", "Tsy mbola voaloa", "Vola tokony haloa", "Vola voaloa"])); head.push(rows.length);
-  s.members.forEach(g => rows.push([g.id, g.name, g.taken, g.sold, g.unpaid, g.due, g.paid]));
+  s.members.forEach(g => rows.push(pad([g.id, g.name, g.taken, g.sold, g.unpaid, g.due, g.paid])));
   if (s.deliveries.length) {
     rows.push(pad([]));
     rows.push(pad(["Daty fanaterana", "Tapakila"].concat(s.products.map(p => p.name)).concat(["Vola"]))); head.push(rows.length);
@@ -1800,8 +1855,8 @@ function rebuildTicketReport_() {
   sh.getRange(1, 1).setFontWeight("bold").setFontSize(13);
   head.forEach(r => sh.getRange(r, 1, 1, W).setFontWeight("bold").setBackground("#1b3a8a").setFontColor("#ffffff"));
   sh.getRange(totalRow, 1, 1, 4).setFontWeight("bold");
-  sh.getRange(4, 2, rows.length - 3, 6).setNumberFormat("#,##0.##");
-  sh.setColumnWidth(1, 190); sh.setColumnWidth(2, 200); [3, 4, 5, 6, 7].forEach(c => sh.setColumnWidth(c, 140));
+  sh.getRange(4, 2, rows.length - 3, W - 1).setNumberFormat("#,##0.##");
+  sh.setColumnWidth(1, 190); sh.setColumnWidth(2, 200); for (let c = 3; c <= W; c++) sh.setColumnWidth(c, 140);
 }
 
 /* ---------- the ticket selling as a task of each member ----------

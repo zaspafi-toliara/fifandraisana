@@ -58,10 +58,14 @@
       const w = k ? text(xS + 1, y, k, 400, 6.4, GREY) + 1.2 : 0;
       const maxW = STUB - 4 - w - 1;
       // the order may need two lines
-      font(700, 6.6); let val = String(v || ""), second = "";
-      if (g.measureText(val).width / K > maxW && k === "Kaomandy:") { const parts = val.split(", "); let a = []; while (parts.length && g.measureText(a.concat(parts[0]).join(", ")).width / K <= maxW) a.push(parts.shift()); second = parts.join(", "); val = a.join(", ") || val; }
-      text(xS + 1 + w, y, val, 700, 6.6, col || INK, "left", sans, maxW);
-      if (second) { y += 3.6; text(xS + 1 + w, y, second, 700, 6.6, INK, "left", sans, maxW); }
+      font(700, 6.6); let lines = [String(v || "")];
+      if (g.measureText(lines[0]).width / K > maxW && k === "Kaomandy:") {     // the order may need up to 3 lines
+        const parts = lines[0].split(", "); lines = [];
+        while (parts.length) { const a = [parts.shift()]; while (parts.length && g.measureText(a.concat(parts[0]).join(", ")).width / K <= maxW) a.push(parts.shift()); lines.push(a.join(", ")); }
+        if (lines.length > 3) lines = lines.slice(0, 2).concat([lines.slice(2).join(", ")]);
+      }
+      const lsz = lines.length > 2 ? 6.1 : 6.6;
+      lines.forEach((l, j) => { if (j) y += 3.4; text(xS + 1 + w, y, l, 700, lsz, col || INK, "left", sans, maxW); });
       y += 4.7;
     });
     // main part: official header, title, text
