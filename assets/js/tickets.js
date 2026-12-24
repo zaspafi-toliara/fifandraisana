@@ -396,11 +396,12 @@
       doc.text(txt, al === "r" ? x - w : al === "c" ? x - w / 2 : x, yy);
     };
     const fit = (txt, f, sz, w) => { txt = String(txt == null ? "" : txt); doc.setFont(PDF_FONT[f][0], PDF_FONT[f][1]); doc.setFontSize(sz); while (txt.length > 1 && doc.getTextWidth(txt) > w) txt = txt.slice(0, -2) + "…"; return txt; };
+    const fitsOne = (txt, f, sz, w) => { doc.setFont(PDF_FONT[f][0], PDF_FONT[f][1]); doc.setFontSize(sz); return doc.getTextWidth(String(txt == null ? "" : txt)) <= w; };
     // columns
     const pw = Math.max(13, Math.min(20, 64 / Math.max(1, prods.length)));
-    const cols = [{ k: "box", w: 7, t: "" }, { k: "n", w: 13, t: "N°" }, { k: "buyer", w: 42, t: "Mpividy" }, { k: "phone", w: 25, t: "Finday" }]
+    const cols = [{ k: "box", w: 7, t: "" }, { k: "n", w: 13, t: "N°" }, { k: "buyer", w: 40, t: "Mpividy" }, { k: "phone", w: 25, t: "Finday" }]
       .concat(prods.map(p => ({ k: "q" + p.i, w: pw, t: p.name + (p.unit !== "isa" ? " (" + p.unit + ")" : ""), al: "r" })))
-      .concat([{ k: "due", w: 19, t: "Haloa", al: "r" }, { k: "paid", w: 19, t: "Voaloa", al: "r" }, { k: "rest", w: 19, t: "Ambiny", al: "r" }, { k: "seller", w: 30, t: "Mpivarotra" }]);
+      .concat([{ k: "due", w: 19, t: "Haloa", al: "r" }, { k: "paid", w: 19, t: "Voaloa", al: "r" }, { k: "rest", w: 19, t: "Ambiny", al: "r" }, { k: "seller", w: 38, t: "Mpivarotra" }]);
     const used = cols.reduce((a, c) => a + c.w, 0);
     cols.push({ k: "note", w: Math.max(18, W - used), t: "Fanamarihana / sonia" });
     const rh = 7.2, hh = 9;
@@ -448,6 +449,13 @@
       prods.forEach(p => { const q = (t.q || [])[p.i]; val["q" + p.i] = q ? String(q).replace(".", ",") : ""; });
       cols.forEach(c => {
         if (c.k === "box") { doc.setDrawColor(60, 60, 60); doc.setLineWidth(0.3); doc.rect(x + c.w / 2 - 1.8, y + rh / 2 - 1.8, 3.6, 3.6, "S"); }
+        else if ((c.k === "seller" || c.k === "buyer") && !fitsOne(val[c.k], c.k === "buyer" ? "B" : "R", 7.6, c.w - 2.4)) {
+          // full name on two lines (smaller font if needed) instead of cutting it with "…"
+          const f = c.k === "buyer" ? "B" : "R", w = c.w - 2.4; let sz = 6.8, L = wrap(String(val[c.k]), f, sz, w);
+          while (L.length > 2 && sz > 5.2) { sz -= 0.2; L = wrap(String(val[c.k]), f, sz, w); }
+          if (L.length > 2) L = [L[0], fit(L.slice(1).join(" "), f, sz, w)];
+          L.forEach((l, i) => T(x + 1.2, y + 2.9 + i * sz * PT * 1.15, l, f, sz, INK));
+        }
         else { const f = c.k === "n" || c.k === "buyer" || c.k === "rest" ? "B" : "R";
                T(c.al === "r" ? x + c.w - 1.2 : x + 1.2, y + rh - 2.2, fit(val[c.k], f, 7.6, c.w - 2.4), f, 7.6, c.k === "rest" && val.rest !== "voaloa" ? [176, 58, 46] : INK, c.al === "r" ? "r" : ""); }
         x += c.w;
@@ -485,13 +493,13 @@
     return res.json();
   }
   function demoReport() {
-    const names = { "ZA-001": "Rakoto Jean", "ZA-002": "Rasoa Mialy", "ZA-003": "Randria Hery" };
+    const names = { "ZA-001": "Rakotomalala Jean Fidèle", "ZA-002": "Rasoanirina Mialy Hanitra", "ZA-003": "Randria Hery" };
     const PR = DEMO_CFG.products, tickets = [];
     for (let n = 1; n <= 15; n++) {
       const id = "ZA-00" + (1 + (n - 1) % 3), sold = n % 4 !== 0;
       const t = { n: tkNo(n), member_id: id, member_name: names[id], buyer: sold ? "Mpividy " + n : "", phone: sold ? "034 11 222 " + (10 + n) : "",
                   delivery: sold ? (n % 2 ? "2026-12-24" : "2026-12-31") : "",
-                  q: sold ? [n % 2 ? 1.5 : 0, n % 3 === 0 ? 2 : 0, n % 5 === 0 ? 1 : 0, n % 2 === 0 ? 1 : 0] : [0, 0, 0, 0] };
+                  q: sold ? [n % 2 ? 1.5 : 0, n % 3 === 0 ? 2 : 0, n % 5 === 0 ? 1 : 0, n % 2 === 0 ? 1 : 0, n % 4 === 1 ? 1 : 0, n === 6 ? 0.5 : 0] : [0, 0, 0, 0, 0, 0] };
       t.late = sold && t.q[0] > 0 && n % 7 === 0;
       t.due = Math.round(PR.reduce((a, p, i) => a + t.q[i] * (t.late && p.late ? p.late : p.price), 0));
       t.paid = !sold ? 0 : n % 3 === 1 ? t.due : n % 3 === 2 ? Math.round(t.due / 2) : 0;
