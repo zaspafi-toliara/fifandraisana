@@ -1047,6 +1047,15 @@ html[data-theme="dark"] .bday strong { color: #fff; }
 .tk-total-row td { font-weight: 700; }
 html[data-theme="dark"] .tk-sum > div, html[data-theme="dark"] .tk-item { background: #1e2533; }
 html[data-theme="dark"] .tk-chips li { background: #252d3d; }
+/* ticket money: collected / handed over / still with the seller */
+.tk-money { border: 1px solid var(--gold, #b88c1a); border-radius: 12px; padding: 10px 12px; background: #fffaf0; }
+.tk-money h4 { margin: 0 0 6px; }
+.tk-money__row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+.tk-money__row span { display: flex; flex-direction: column; font-size: .8rem; color: var(--muted, #666); }
+.tk-money__row strong { font-size: 1rem; color: var(--ink, #1e1e1e); }
+.tk-money__row .is-due strong { color: #b03a2e; }
+html[data-theme="dark"] .tk-money { background: #2a2618; }
+html[data-theme="dark"] .tk-money__row strong { color: #f1f1f1; }
 .tk-table { border-collapse: collapse; font-size: .92rem; }
 .tk-table th, .tk-table td { padding: 6px 8px; border-bottom: 1px solid var(--line, #e5e0d5); text-align: left; }
 .tk-table th { background: var(--navy, #1b3a8a); color: #fff; font-weight: 600; }
@@ -1075,3 +1084,7 @@ html[data-theme="dark"] .tk-chips li { background: #252d3d; }
 .app-update { display: flex; align-items: center; gap: 12px; margin-top: 14px; background: #fff4d6; border: 2px solid #e0b43c; color: inherit; text-decoration: none; }
 .app-update > span:last-child { display: flex; flex-direction: column; gap: 2px; }
 .app-update__ico { font-size: 1.6rem; width: 44px; height: 44px; border-radius: 50%; background: #e0b43c; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.tk-table td.tk-due { color: #b03a2e; font-weight: 700; }
+.tk-mymoney { background: #fffaf0; border: 1px solid #ecdcae; border-radius: 10px; padding: 6px 10px; margin: 6px 0 10px; }
+html[data-theme="dark"] .tk-mymoney { background: #2a2618; border-color: #5a4a20; }
+.tk-sum--wide { grid-template-columns: repeat(3, minmax(0, 1fr)); }

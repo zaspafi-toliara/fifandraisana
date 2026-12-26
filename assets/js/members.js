@@ -79,7 +79,7 @@
                { name: "Kôtleta", unit: "kg", price: 20000, late: 0, decimal: true }, { name: "Jambon", unit: "kg", price: 20000, late: 0, decimal: true }] };
     if (!demoTk) demoTk = ["0001", "0002", "0003", "0004", "0005"].map(n => ({ n, member_id: "ZA-001", member_name: "Rakoto Jean", buyer: "", phone: "", q: [0, 0, 0, 0], due: 0, paid: 0, code: "held", status: "Eny amin'ny mpikambana", note: "" }));
     const no = v => { const m = String(v || "").toUpperCase().replace(/^ZAT-?/, "").match(/^0*(\d{1,5})$/); return m && +m[1] ? ("000" + +m[1]).slice(-4) : ""; };
-    if (b.action === "tickets_mine") return { ok: true, cfg, tickets: JSON.parse(JSON.stringify(demoTk)), can_manage: true };
+    if (b.action === "tickets_mine") return { ok: true, cfg, tickets: JSON.parse(JSON.stringify(demoTk)), handed: 20000, can_manage: true };
     if (b.action === "ticket_new") { let k = 9001; while (demoTk.some(x => +x.n === k)) k++; const t = { n: String(k), member_id: "ZA-001", member_name: "Rakoto Jean", buyer: "", phone: "", q: [0, 0, 0, 0], due: 0, paid: 0, code: "held", note: "e-ticket" }; demoTk.push(t); return { ok: true, cfg, ticket: Object.assign({}, t) }; }
     if (b.action === "ticket_delete") { const k = demoTk.findIndex(x => x.n === String(b.n) && x.note === "e-ticket" && !x.buyer); if (k < 0) return { ok: false, error: "not_empty" }; demoTk.splice(k, 1); return { ok: true }; }
     const n = no(b.n), t = demoTk.find(x => x.n === n);
@@ -482,6 +482,7 @@
         <div><strong>${money(paid)}</strong><span>${t("tk.received")}</span></div>
         <div><strong>${money(Math.max(0, due - paid))}</strong><span>${t("tk.rest")}</span></div>
       </div>
+      ${paid || tk.handed ? `<p class="small tk-mymoney">💰 ${t("tk.my_money", { p: money(paid), h: money(tk.handed || 0), r: money(Math.max(0, paid - (tk.handed || 0))) })}</p>` : ""}
       <div class="card tk-open">
         <button class="btn btn--gold" data-tk-scan>📷 ${t("tk.scan")}</button>
         <button class="btn btn--outline" data-tk-new>📞 ${t("tk.new_e")}</button>

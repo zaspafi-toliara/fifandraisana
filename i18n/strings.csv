@@ -721,3 +721,18 @@ tk.sms_no_phone,The buyer has no valid phone number on this ticket.,Tsy misy lah
 tk.sms_failed,The SMS could not be sent (SMS gateway). Try again later.,Tsy lasa ny SMS (SMS gateway). Andramo indray afaka kelikely.,Le SMS n'a pas pu être envoyé (passerelle SMS). Réessayez plus tard.,tickets (sale operation)
 m.app_update,A new version of the app is available,Misy dikan'ny app vaovao,Une nouvelle version de l'app est disponible,tickets (sale operation)
 m.app_update_hint,"Tap here to download and install it (camera for the profile photo, e-ticket PDF on WhatsApp).","Tsindrio eto raha haka sy hampiditra azy (sary amin'ny fakantsary, e-ticket PDF amin'ny WhatsApp).","Appuyez ici pour la télécharger et l'installer (photo avec l'appareil, e-ticket PDF sur WhatsApp).",tickets (sale operation)
+tk.money_title,Ticket money,Vola tapakila,Argent des tickets,Tickets hand-over
+tk.m_paid,Collected,Voaloa,Encaissé,Tickets hand-over
+tk.m_handed,Handed over,Natolotra,Remis,Tickets hand-over
+tk.m_rest,Still with the seller,Mbola eny aminy,Encore chez le vendeur,Tickets hand-over
+tk.hand_amount,Amount handed over,Vola natolotra,Montant remis,Tickets hand-over
+tk.hand_save,Record: handed over,Raiketo: natolotra,Enregistrer : remis,Tickets hand-over
+tk.hand_hint,Record the money the seller gives you. It is added to Income (category Tapakila) at once.,Raketo eto ny vola atolotry ny mpivarotra anao. Miditra avy hatrany ho vola miditra (sokajy Tapakila) izany.,Enregistrez l'argent que le vendeur vous remet. Il est ajouté aux recettes (catégorie Tapakila) tout de suite.,Tickets hand-over
+tk.hand_hint_pending,Record the money the seller gives you. It is added to Income (category Tapakila) once the treasurer confirms it.,Raketo eto ny vola atolotry ny mpivarotra anao. Miditra ho vola miditra (sokajy Tapakila) izany rehefa hamarinin'ny mpitahiry vola.,Enregistrez l'argent que le vendeur vous remet. Il est ajouté aux recettes (catégorie Tapakila) après confirmation du trésorier.,Tickets hand-over
+tk.hand_more,{a} is more than the money still with the seller ({r}). Record it anyway?,Mihoatra ny vola mbola eny aminy ({r}) ny {a}. Horaketina ihany?,{a} dépasse l'argent encore chez le vendeur ({r}). Enregistrer quand même ?,Tickets hand-over
+tk.hand_label,Tickets – {name},Tapakila – {name},Tickets – {name},Tickets hand-over
+tk.hand_cancel,Cancel this hand-over,Foano ity fanolorana ity,Annuler cette remise,Tickets hand-over
+tk.hand_cancel_q,Cancel the hand-over of {a}? Its income line is cancelled too.,Hofoanana ve ny fanolorana {a}? Foana koa ny vola miditra mifandraika aminy.,Annuler la remise de {a} ? La recette liée est annulée aussi.,Tickets hand-over
+tk.my_money,Money collected: {p} · handed to the treasurer: {h} · still with you: {r},Vola voaray: {p} · natolotra ny mpitahiry vola: {h} · mbola eny aminao: {r},Argent encaissé : {p} · remis au trésorier : {h} · encore chez vous : {r},Tickets hand-over
+tk.r_handed,Handed over,Natolotra,Remis,Tickets hand-over
+tk.r_with,With sellers,Eny amin'ny mpivarotra,Chez les vendeurs,Tickets hand-over

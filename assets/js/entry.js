@@ -128,6 +128,10 @@
         x.member_id = d.member_id; if (!x.status || x.status === "back") x.status = "held";
       });
     }
+    if (type === "tickets_handover") {
+      lists.ticket_handovers = (lists.ticket_handovers || []).concat([{ id: d.id, member_id: d.member_id, amount: d.amount, date: d.date, by: lists.me.name, local: true }]);
+    }
+    if (type === "tickets_handover_cancel" && lists.ticket_handovers) lists.ticket_handovers = lists.ticket_handovers.filter(x => x.id !== d.id);
     if (type === "fee_status" && lists.pending_fees) lists.pending_fees = lists.pending_fees.filter(x => x.id !== d.id);
     if (type === "tx_status" && lists.pending_tx) lists.pending_tx = lists.pending_tx.filter(x => x.id !== d.id);
     if (type === "donation_status" && lists.pending_donations) lists.pending_donations = lists.pending_donations.filter(x => x.key !== d.key);
@@ -797,6 +801,27 @@
     tkg.pending.sort();
     return { added, warn };
   }
+  /* money of the tickets: collected by the seller (voaloa), handed over to the treasurer (natolotra), still with the seller */
+  function tkMoney(id) {
+    const paid = (lists.tickets || []).filter(x => x.member_id === id && x.status !== "back").reduce((a, x) => a + (Number(x.paid) || 0), 0);
+    const hand = (lists.ticket_handovers || []).filter(x => x.member_id === id);
+    const handed = hand.reduce((a, x) => a + (Number(x.amount) || 0), 0);
+    return { paid, handed, rest: Math.max(0, paid - handed), hand };
+  }
+  function tkMoneyHTML(m) {
+    const { t, esc, money } = Z();
+    const x = tkMoney(m.id);
+    return `<div class="tk-money mt">
+        <h4>💰 ${t("tk.money_title")}</h4>
+        <div class="tk-money__row"><span>${t("tk.m_paid")}<strong>${money(x.paid)}</strong></span><span>${t("tk.m_handed")}<strong>${money(x.handed)}</strong></span>
+          <span class="${x.rest ? "is-due" : ""}">${t("tk.m_rest")}<strong>${money(x.rest)}</strong></span></div>
+        <form class="inline" id="tk-hand"><input name="amount" inputmode="numeric" value="${x.rest || ""}" placeholder="0" aria-label="${t("tk.hand_amount")}">
+          <button class="btn btn--gold btn--small" type="submit">${t("tk.hand_save")}</button></form>
+        <p class="hint">${t(lists.me.can.tx_direct ? "tk.hand_hint" : "tk.hand_hint_pending")}</p>
+        ${x.hand.length ? `<ul class="tk-chips">${x.hand.map(h => `<li><span>${esc(fmtShort(h.date))} · <strong>${money(h.amount)}</strong> <small class="muted">${esc(h.by || "")}</small></span><button class="linkbtn" data-tk-unhand="${esc(h.id)}" title="${t("tk.hand_cancel")}">✕</button></li>`).join("")}</ul>` : ""}
+      </div>`;
+  }
+  function fmtShort(iso) { return iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : ""; }
   function ticketsHTML() {
     const { t, esc } = Z();
     const m = lists.members.find(x => x.id === tkg.member);
@@ -813,6 +838,7 @@
           ${tkg.pending.length ? `<ul class="tk-chips">${tkg.pending.map(n => { const i = tkInfo(n);
               return `<li><span>N° ${esc(n)}${i.member_id ? ` <small class="muted">(${t("tk.from", { name: esc(i.name) })})</small>` : ""}</span><button class="linkbtn" data-tk-unpend="${esc(n)}">✕</button></li>`; }).join("")}</ul>
             <button class="btn btn--gold" data-act="tk-save">${t("tk.give_save", { n: tkg.pending.length })}</button>` : `<p class="muted small">${t("tk.none_yet")}</p>`}
+          ${tkMoneyHTML(m)}
           <h4 class="mt">${t("tk.his", { n: his.length })}</h4>
           ${his.length ? `<ul class="tk-chips">${his.map(x => `<li><span>N° ${esc(x.n)} <small class="tk-st tk-st--${esc(x.status)}">${t("tk.st_" + x.status)}</small></span>${x.status === "held" ? `<button class="linkbtn" data-tk-return="${esc(x.n)}" title="${t("tk.return")}">↩</button>` : ""}</li>`).join("")}</ul>
             <p class="hint">${t("tk.return_hint")}</p>` : ""}` : ""}
@@ -996,6 +1022,22 @@
     on("[data-tk-return]", "click", e => {
       const n = e.currentTarget.dataset.tkReturn;
       enqueue("tickets_return", { numbers: [n] }, `${t("tk.return")}: N° ${n}`); render();
+    });
+    const thf = root.querySelector("#tk-hand");
+    if (thf) thf.addEventListener("submit", e => {
+      e.preventDefault();
+      const m = lists.members.find(x => x.id === tkg.member);
+      const amount = Z().num(thf.elements.amount.value);
+      if (!m || !(amount > 0)) return;
+      const x = tkMoney(m.id);
+      if (amount > x.rest && !confirm(t("tk.hand_more", { a: Z().money(amount), r: Z().money(x.rest) }))) return;
+      enqueue("tickets_handover", { id: "TH-" + uid(), member_id: m.id, amount, date: today() }, `💰 ${t("tk.hand_label", { name: m.name })}: ${Z().money(amount)}`);
+      render();
+    });
+    on("[data-tk-unhand]", "click", e => {
+      const id = e.currentTarget.dataset.tkUnhand, h = (lists.ticket_handovers || []).find(x => x.id === id);
+      if (!h || !confirm(t("tk.hand_cancel_q", { a: Z().money(h.amount) }))) return;
+      enqueue("tickets_handover_cancel", { id }, `✕ ${t("tk.hand_cancel")}: ${Z().money(h.amount)}`); render();
     });
     on("[data-act=tk-save]", "click", () => {
       const m = lists.members.find(x => x.id === tkg.member);

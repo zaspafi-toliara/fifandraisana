@@ -420,6 +420,14 @@ Welcome SMS for new members now reads: "Tongasoa atao amin'ny fikambanana ZA SPa
 - **After editing the Tapakila tab by hand** (deleting test rows…): menu **ZA SPaFi → Havaozina ny tatitra tapakila**
   rebuilds the report **and** the members' ticket tasks (removes "Tapakila…" tasks of members with no unsold ticket).
   Opening tapakila.html does the same.
+- **Ticket money handed over to the treasurer (Natolotra):** in Fampidirana → Hanome tapakila, choose the seller:
+  the block "Vola tapakila" shows *Voaloa* (collected from buyers), *Natolotra* (already handed over) and *Mbola eny aminy*.
+  Type the amount received and press **Raiketo: natolotra**. This adds a row in the new tab **Tapakila natolotra** and an
+  income line in **Vola** (Miditra, Sokajy "Tapakila", Antony "Tapakila – name (ID)"). Recorded by the treasurer it is
+  confirmed at once; recorded by another Birao member it waits for the treasurer's confirmation like any income.
+  ✕ cancels a hand-over (its income line becomes "Nolavina"). Optional Fikirana row **Tapakila: kitapo**: the wallet
+  that receives this money (empty = shared between the wallets). The reports (Sheet and PDF) show Natolotra and
+  "Mbola eny aminy" per seller; the seller sees the same in the members' app.
 - **Automatic update on manual changes:** after **Deploy → New version**, run **ZA SPaFi → Hamorona ny takelaka (setup)**
   once. It installs two triggers (ticketsOnEdit, ticketsOnChange). From then on, any edit, paste, row insertion or
   deletion in **Tapakila** (or in **Tatitra tapakila**) rebuilds the report and resyncs the TAP- tasks within a few seconds.

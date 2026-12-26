@@ -261,12 +261,29 @@
     {
       "n": "0002",
       "member_id": "ZA-001",
-      "status": "paid"
+      "status": "paid",
+      "paid": 45500
     },
     {
       "n": "0003",
       "member_id": "ZA-002",
-      "status": "unpaid"
+      "status": "unpaid",
+      "paid": 0
+    },
+    {
+      "n": "0004",
+      "member_id": "ZA-001",
+      "status": "part",
+      "paid": 20000
+    }
+  ],
+  "ticket_handovers": [
+    {
+      "id": "TH-demo1",
+      "member_id": "ZA-001",
+      "amount": 30000,
+      "date": "2026-12-20",
+      "by": "Randria Hery"
     }
   ]
 }

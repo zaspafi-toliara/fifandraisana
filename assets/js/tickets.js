@@ -320,7 +320,10 @@
       const fs = (opts && opts.fs) || 8, rh = fs * PT * 1.65;
       const drawHead = () => {
         doc.setFillColor(NAVY[0], NAVY[1], NAVY[2]); doc.rect(M, y, W, rh + 1, "F");
-        let x = M; cols.forEach(c => { T(c.al === "r" ? x + c.w - 1.5 : x + 1.5, y + rh - 0.6, c.t, "B", fs, [255, 255, 255], c.al); x += c.w; });
+        let x = M; cols.forEach(c => {           // a header too wide for its column is written smaller
+          let hs = fs; doc.setFont(PDF_FONT.B[0], PDF_FONT.B[1]);
+          while (hs > 5 && (doc.setFontSize(hs), doc.getTextWidth(String(c.t || ""))) > c.w - 2.5) hs -= 0.25;
+          T(c.al === "r" ? x + c.w - 1.5 : x + 1.5, y + rh - 0.6, c.t, "B", hs, [255, 255, 255], c.al); x += c.w; });
         y += rh + 1;
       };
       need(rh * 3); if (cols.some(c => c.t)) drawHead();
@@ -364,13 +367,22 @@
       { cells: ["Naverina", s.back] },
       { cells: ["Vola tokony haloa", ar(s.due) + " Ar"] },
       { cells: ["Vola voaloa", ar(s.paid) + " Ar"] },
-      { cells: ["Ambiny tsy mbola voaloa", ar(s.due - s.paid) + " Ar"], bold: true }
+      { cells: ["Ambiny tsy mbola voaloa", ar(s.due - s.paid) + " Ar"], bold: true },
+      { cells: ["Natolotra ny mpitahiry vola", ar(s.handed || 0) + " Ar"] },
+      { cells: ["Mbola eny amin'ny mpivarotra (voaloa fa tsy mbola natolotra)", ar(Math.max(0, s.paid - (s.handed || 0))) + " Ar"], bold: true }
     ]);
     T(M, y, "3. Isaky ny mpikambana", "B", 10, NAVY); y += 3;
-    table([{ w: 18, t: "ID" }, { w: 52, t: "Mpivarotra" }, { w: 18, t: "Noraisina", al: "r" }, { w: 14, t: "Lafo", al: "r" }, { w: 20, t: "Tsy voaloa", al: "r" },
-           { w: 22, t: "Tokony haloa", al: "r" }, { w: 19, t: "Voaloa", al: "r" }, { w: W - 163, t: "Ambiny", al: "r" }],
-      s.members.map(g => ({ cells: [g.id, g.name, g.taken, g.sold, g.unpaid, ar(g.due), ar(g.paid), ar(g.due - g.paid)] }))
-        .concat([{ cells: ["", "Fitambarany", s.tickets, s.sold, s.members.reduce((a, g) => a + g.unpaid, 0), ar(s.due), ar(s.paid), ar(s.due - s.paid)], bold: true }]), { fs: 7.5 });
+    const hd = g => g.handed || 0, wl = g => Math.max(0, g.paid - hd(g));
+    table([{ w: 15, t: "ID" }, { w: 38, t: "Mpivarotra" }, { w: 13, t: "Noraisina", al: "r" }, { w: 10, t: "Lafo", al: "r" }, { w: 14, t: "Tsy voaloa", al: "r" },
+           { w: 19, t: "Tokony haloa", al: "r" }, { w: 18, t: "Voaloa", al: "r" }, { w: 18, t: "Natolotra", al: "r" }, { w: 18, t: "Eny aminy", al: "r" }, { w: W - 163, t: "Ambiny", al: "r" }],
+      s.members.map(g => ({ cells: [g.id, g.name, g.taken, g.sold, g.unpaid, ar(g.due), ar(g.paid), ar(hd(g)), ar(wl(g)), ar(g.due - g.paid)] }))
+        .concat([{ cells: ["", "Fitambarany", s.tickets, s.sold, s.members.reduce((a, g) => a + g.unpaid, 0), ar(s.due), ar(s.paid), ar(s.handed || 0), ar(s.members.reduce((a, g) => a + wl(g), 0)), ar(s.due - s.paid)], bold: true }]), { fs: 6.8 });
+    if ((s.handovers || []).length) {
+      T(M, y, "Vola natolotra ny mpitahiry vola", "B", 9, NAVY); y += 3;
+      table([{ w: 24, t: "Daty" }, { w: 70, t: "Mpivarotra" }, { w: 28, t: "Vola", al: "r" }, { w: W - 122, t: "Noraisin'i" }],
+        s.handovers.map(h => ({ cells: [dmy(h.date), h.name + " (" + h.member_id + ")", ar(h.amount) + " Ar", h.by] }))
+          .concat([{ cells: ["", "Fitambarany", ar(s.handed || 0) + " Ar", ""], bold: true }]), { fs: 7 });
+    }
     T(M, y, "4. Ny tapakila tsirairay", "B", 10, NAVY);
     T(M + W, y, "Mpivarotra ← nampiditra (raha olon-kafa no nampiditra ny varotra)", "R", 6.8, GREY, "r"); y += 3;
     table([{ w: 11, t: "N°" }, { w: 26, t: "Mpivarotra" }, { w: 26, t: "Mpividy" }, { w: 20, t: "Finday" }, { w: 11, t: "Fanat." }, { w: 36, t: "Vokatra" },
@@ -509,12 +521,13 @@
     const sold = tickets.filter(t => t.code !== "held"), sum = f => sold.reduce((a, t) => a + f(t), 0);
     const members = Object.keys(names).map(id => {
       const mine = tickets.filter(t => t.member_id === id), ms = mine.filter(t => t.code !== "held");
-      return { id, name: names[id], taken: mine.length, sold: ms.length, unpaid: ms.filter(t => t.code !== "paid").length, due: ms.reduce((a, t) => a + t.due, 0), paid: ms.reduce((a, t) => a + t.paid, 0) };
+      return { id, name: names[id], taken: mine.length, sold: ms.length, unpaid: ms.filter(t => t.code !== "paid").length, due: ms.reduce((a, t) => a + t.due, 0), paid: ms.reduce((a, t) => a + t.paid, 0), handed: id === "ZA-001" ? 40000 : 0 };
     });
     const products = PR.map((p, i) => ({ i, name: p.name, unit: p.unit, price: p.price, late: p.late, qty: sum(t => t.q[i]), qty_late: p.late ? sold.filter(t => t.late).reduce((a, t) => a + t.q[i], 0) : 0,
                                          amount: sum(t => t.q[i] * (t.late && p.late ? p.late : p.price)) }));
     return { ok: true, cfg: DEMO_CFG, tickets, date: new Date().toISOString().slice(0, 16).replace("T", " "),
-             summary: { tickets: 15, sold: sold.length, held: 15 - sold.length, back: 0, due: sum(t => t.due), paid: sum(t => t.paid), members, products,
+             summary: { tickets: 15, sold: sold.length, held: 15 - sold.length, back: 0, due: sum(t => t.due), paid: sum(t => t.paid), handed: 40000, members, products,
+                        handovers: [{ id: "TH-1", member_id: "ZA-001", name: names["ZA-001"], amount: 40000, date: "2026-12-20", by: "Manampitahiana Aroniaina" }],
                         deliveries: DEMO_CFG.deliveries.map(d => { const a = sold.filter(t => t.delivery === d); return { date: d, tickets: a.length, q: PR.map((p, i) => a.reduce((x, t) => x + t.q[i], 0)), due: a.reduce((x, t) => x + t.due, 0) }; }) } };
   }
   async function load() {
@@ -531,6 +544,8 @@
         <div><strong>${s.sold}</strong><span>${t("tk.sold")}</span></div>
         <div><strong>${money(s.paid)}</strong><span>${t("tk.received")}</span></div>
         <div><strong>${money(s.due - s.paid)}</strong><span>${t("tk.rest")}</span></div>
+        <div><strong>${money(s.handed || 0)}</strong><span>${t("tk.r_handed")}</span></div>
+        <div><strong>${money(Math.max(0, s.paid - (s.handed || 0)))}</strong><span>${t("tk.r_with")}</span></div>
       </div>
       <table class="table tk-table"><thead><tr><th>${t("tk.r_product")}</th><th class="num">${t("tk.r_qty")}</th><th class="num">${t("tk.r_amount")}</th></tr></thead><tbody>
         ${s.products.map(p => `<tr><td>${esc(p.name)}${p.unit !== "isa" ? ` <span class="muted small">(${esc(p.unit)})</span>` : ""}${p.qty_late ? ` <span class="muted small">· ${String(p.qty_late).replace(".", ",")} ${esc(cfg.late_label || "")}</span>` : ""}</td><td class="num">${String(p.qty).replace(".", ",")}</td><td class="num">${money(p.amount)}</td></tr>`).join("")}
@@ -538,8 +553,8 @@
       ${(s.deliveries || []).length ? `<div class="table-wrap"><table class="table tk-table"><thead><tr><th>${t("tk.delivery")}</th><th class="num">${t("tk.sold")}</th>${s.products.map(p => `<th class="num">${esc(p.name)}</th>`).join("")}</tr></thead><tbody>
         ${s.deliveries.map(x => `<tr><td>${x.date ? dmy(x.date) : t("tk.no_delivery")}</td><td class="num">${x.tickets}</td>${s.products.map(p => `<td class="num">${String(x.q[p.i]).replace(".", ",")}</td>`).join("")}</tr>`).join("")}
       </tbody></table></div>` : ""}
-      <div class="table-wrap"><table class="table tk-table"><thead><tr><th>${t("m.col_member")}</th><th class="num">${t("tk.taken")}</th><th class="num">${t("tk.sold")}</th><th class="num">${t("tk.r_due")}</th><th class="num">${t("tk.received")}</th></tr></thead><tbody>
-        ${s.members.map(g => `<tr><td>${esc(g.name)} <span class="muted small">${esc(g.id)}</span></td><td class="num">${g.taken}</td><td class="num">${g.sold}</td><td class="num">${money(g.due)}</td><td class="num">${money(g.paid)}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">${t("tk.none")}</td></tr>`}
+      <div class="table-wrap"><table class="table tk-table"><thead><tr><th>${t("m.col_member")}</th><th class="num">${t("tk.taken")}</th><th class="num">${t("tk.sold")}</th><th class="num">${t("tk.r_due")}</th><th class="num">${t("tk.received")}</th><th class="num">${t("tk.m_handed")}</th><th class="num">${t("tk.m_rest")}</th></tr></thead><tbody>
+        ${s.members.map(g => `<tr><td>${esc(g.name)} <span class="muted small">${esc(g.id)}</span></td><td class="num">${g.taken}</td><td class="num">${g.sold}</td><td class="num">${money(g.due)}</td><td class="num">${money(g.paid)}</td><td class="num">${money(g.handed || 0)}</td><td class="num${g.paid - (g.handed || 0) > 0 ? " tk-due" : ""}">${money(Math.max(0, g.paid - (g.handed || 0)))}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">${t("tk.none")}</td></tr>`}
       </tbody></table></div>`;
   }
   function render(root) {
