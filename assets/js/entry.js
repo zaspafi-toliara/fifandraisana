@@ -261,7 +261,16 @@
   };
 
   /* ---------- rendering ---------- */
+  /* redraw, keeping what is being typed (see formSnap in app.js) */
   function render() {
+    const root = document.getElementById("entry-app"), Zz = Z();
+    if (!root || !Zz || !Zz.formSnap) return renderNow();
+    if (Zz.formBusy()) return;
+    const snap = Zz.formSnap(root, JSON.stringify(view));
+    renderNow();
+    Zz.formRestore(root, snap, JSON.stringify(view));
+  }
+  function renderNow() {
     const root = document.getElementById("entry-app");
     if (!root || !Z()) return;
     if (!token && !noAuto && sharedToken()) { token = sharedToken(); store.set(K.token, token); }

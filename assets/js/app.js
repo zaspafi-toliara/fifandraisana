@@ -571,6 +571,67 @@
   document.addEventListener("DOMContentLoaded", initPullRefresh);
   if (document.readyState !== "loading") initPullRefresh();
 
+  /* ---------- keep what is being typed when a screen is drawn again ----------
+     The apps redraw a screen when data arrives in the background (internet back, sync done,
+     fresh lists, return to the app). Before, this emptied the fields being filled in.
+     formSnap() reads the fields changed by the user, formRestore() puts them back after the redraw.
+     A form that was just sent (submit) is not kept, so it empties as before. */
+  const FK = { restoring: false };
+  const fkFields = root => Array.from(root.querySelectorAll("input, textarea, select"))
+    .filter(el => !/^(file|hidden|submit|button|reset|image)$/.test(el.type));
+  const fkBox = el => el.closest("form, [data-fk]");
+  function fkKeys(root) {
+    const counts = {};
+    return fkFields(root).map(el => {
+      const b = fkBox(el), bid = b ? (b.id || b.getAttribute("data-fk") || b.className) : "";
+      const base = bid + "|" + (el.name || el.id || el.type) + "|" + (el.type === "radio" || el.type === "checkbox" ? el.value : "");
+      counts[base] = (counts[base] || 0) + 1;
+      return { el, k: base + "#" + counts[base], b };
+    });
+  }
+  function formSnap(root, view) {
+    if (!root || FK.restoring) return null;
+    const out = { view, vals: {}, focus: null, n: 0 };
+    fkKeys(root).forEach(({ el, k, b }) => {
+      if (b && b.__zaDone) return;
+      let changed;
+      if (el.type === "checkbox" || el.type === "radio") changed = el.checked !== el.defaultChecked;
+      else if (el.tagName === "SELECT") { const d = Array.from(el.options).findIndex(o => o.defaultSelected); changed = el.selectedIndex !== (d < 0 ? 0 : d); }
+      else changed = el.value !== el.defaultValue;
+      if (changed) { out.vals[k] = el.type === "checkbox" || el.type === "radio" ? { c: el.checked } : { v: el.value }; out.n++; }
+      if (el === document.activeElement) { try { out.focus = { k, s: el.selectionStart, e: el.selectionEnd, top: el.scrollTop }; } catch (e) { out.focus = { k }; } }
+    });
+    return out;
+  }
+  function formRestore(root, snap, view) {
+    if (!root || !snap || snap.view !== view || (!snap.n && !snap.focus)) return;
+    FK.restoring = true;
+    let fEl = null;
+    try {
+      fkKeys(root).forEach(({ el, k }) => {
+        const v = snap.vals[k];
+        if (v) {
+          if ("c" in v) el.checked = v.c; else el.value = v.v;
+          try { el.dispatchEvent(new Event("input", { bubbles: true })); } catch (e) { /* ignore */ }
+        }
+        if (snap.focus && snap.focus.k === k) fEl = el;
+      });
+      if (fEl) {
+        fEl.focus({ preventScroll: true });
+        try { if (snap.focus.s != null) fEl.setSelectionRange(snap.focus.s, snap.focus.e); } catch (e) { /* not a text field */ }
+        if (snap.focus.top) fEl.scrollTop = snap.focus.top;
+      }
+    } finally { FK.restoring = false; }
+  }
+  const formBusy = () => FK.restoring;
+  // a form that is sent empties as before
+  document.addEventListener("submit", e => { if (e.target) e.target.__zaDone = true; }, true);
+  // typing again after sending (e.g. the server refused it): what is typed counts again
+  document.addEventListener("input", e => {
+    if (FK.restoring || !e.isTrusted) return;
+    const b = e.target && fkBox(e.target); if (b) b.__zaDone = false;
+  }, true);
+
   // helpers shared with members.js
   const num = v => Number(String(v == null ? "" : v).replace(/\D/g, "")) || 0;   // Ariary: whole numbers
   /* ---------- colour themes (chosen on the members' page, kept on this phone) ---------- */
@@ -588,7 +649,7 @@
   }
   applyTheme();
 
-  window.ZA = { t, esc, money, fmtDate, fetchText, num, lang: () => LANG, data: () => DATA, walletBar, theme: currentTheme, setTheme };
+  window.ZA = { t, esc, money, fmtDate, fetchText, num, lang: () => LANG, data: () => DATA, walletBar, theme: currentTheme, setTheme, formSnap, formRestore, formBusy };
 
   async function init() {
     document.documentElement.lang = LANG;

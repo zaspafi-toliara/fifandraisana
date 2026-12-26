@@ -921,7 +921,17 @@
   }
 
   /* ---------- rendering ---------- */
+  /* redraw, keeping what is being typed (see formSnap in app.js) */
   function render() {
+    const root = document.getElementById("members-app"), Zz = Z();
+    if (!root || !Zz || !Zz.formSnap) return renderNow();
+    if (Zz.formBusy()) return;
+    const key = () => tab + "|" + (typeof tkForm !== "undefined" && tkForm ? tkForm.n : "");
+    const snap = Zz.formSnap(root, key());
+    renderNow();
+    Zz.formRestore(root, snap, key());
+  }
+  function renderNow() {
     const root = document.getElementById("members-app");
     if (!root || !Z()) return;
     if (token && !data) {
